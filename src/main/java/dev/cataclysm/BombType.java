@@ -1,0 +1,46 @@
+package dev.cataclysm;
+
+import net.minecraft.ChatFormatting;
+
+import java.util.Locale;
+
+public enum BombType {
+    NORMAL(7f, 0xB0B0B0, ChatFormatting.RED),
+    CLUSTER(5f, 0xE0A020, ChatFormatting.GOLD),
+    GAS(3f, 0x70D040, ChatFormatting.GREEN),
+    HEAVY(12f, 0x802020, ChatFormatting.DARK_RED);
+
+    public final float power;
+    public final int color;
+    public final ChatFormatting format;
+
+    BombType(float power, int color, ChatFormatting format) {
+        this.power = power;
+        this.color = color;
+        this.format = format;
+    }
+
+    public String id() { return name().toLowerCase(Locale.ROOT); }
+
+    public boolean enabled() {
+        return switch (this) {
+            case NORMAL -> CataclysmConfig.ENABLE_NORMAL.get();
+            case CLUSTER -> CataclysmConfig.ENABLE_CLUSTER.get();
+            case GAS -> CataclysmConfig.ENABLE_GAS.get();
+            case HEAVY -> CataclysmConfig.ENABLE_HEAVY.get();
+        };
+    }
+
+    public int weight() {
+        return switch (this) {
+            case NORMAL -> CataclysmConfig.WEIGHT_NORMAL.get();
+            case CLUSTER -> CataclysmConfig.WEIGHT_CLUSTER.get();
+            case GAS -> CataclysmConfig.WEIGHT_GAS.get();
+            case HEAVY -> CataclysmConfig.WEIGHT_HEAVY.get();
+        };
+    }
+
+    public static BombType byOrdinal(int i) {
+        return values()[Math.floorMod(i, values().length)];
+    }
+}

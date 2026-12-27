@@ -1,0 +1,50 @@
+{
+  "siren": {
+    "subtitle": "cataclysm.sound.siren",
+    "sounds": [
+      "cataclysm:siren"
+    ]
+  },
+  "whistle": {
+    "subtitle": "cataclysm.sound.whistle",
+    "sounds": [
+      "cataclysm:whistle"
+    ]
+  },
+  "blast": {
+    "subtitle": "cataclysm.sound.blast",
+    "sounds": [
+      "cataclysm:blast"
+    ]
+  },
+  "heavy_blast": {
+    "subtitle": "cataclysm.sound.heavy_blast",
+    "sounds": [
+      "cataclysm:heavy_blast"
+    ]
+  },
+  "cluster_pop": {
+    "subtitle": "cataclysm.sound.cluster_pop",
+    "sounds": [
+      "cataclysm:cluster_pop"
+    ]
+  },
+  "gas_hiss": {
+    "subtitle": "cataclysm.sound.gas_hiss",
+    "sounds": [
+      "cataclysm:gas_hiss"
+    ]
+  },
+  "repair_chime": {
+    "subtitle": "cataclysm.sound.repair_chime",
+    "sounds": [
+      "cataclysm:repair_chime"
+    ]
+  },
+  "all_clear": {
+    "subtitle": "cataclysm.sound.all_clear",
+    "sounds": [
+      "cataclysm:all_clear"
+    ]
+  }
+}
