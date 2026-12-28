@@ -1,0 +1,101 @@
+{
+  "whistle": {
+    "subtitle": "cataclysm.sound.whistle",
+    "sounds": [
+      {
+        "name": "cataclysm:whistle",
+        "stream": false
+      }
+    ]
+  },
+  "blast": {
+    "subtitle": "cataclysm.sound.blast",
+    "sounds": [
+      {
+        "name": "cataclysm:blast",
+        "stream": false
+      }
+    ]
+  },
+  "heavy_blast": {
+    "subtitle": "cataclysm.sound.heavy_blast",
+    "sounds": [
+      {
+        "name": "cataclysm:heavy_blast",
+        "stream": false
+      }
+    ]
+  },
+  "cluster_pop": {
+    "subtitle": "cataclysm.sound.cluster_pop",
+    "sounds": [
+      {
+        "name": "cataclysm:cluster_pop",
+        "stream": false
+      }
+    ]
+  },
+  "gas_hiss": {
+    "subtitle": "cataclysm.sound.gas_hiss",
+    "sounds": [
+      {
+        "name": "cataclysm:gas_hiss",
+        "stream": false
+      }
+    ]
+  },
+  "repair_chime": {
+    "subtitle": "cataclysm.sound.repair_chime",
+    "sounds": [
+      {
+        "name": "cataclysm:repair_chime",
+        "stream": false
+      }
+    ]
+  },
+  "iodine_use": {
+    "subtitle": "cataclysm.sound.iodine_use",
+    "sounds": [
+      {
+        "name": "cataclysm:iodine_use",
+        "stream": false
+      }
+    ]
+  },
+  "alarm_start": {
+    "subtitle": "cataclysm.sound.alarm_start",
+    "sounds": [
+      {
+        "name": "cataclysm:alarm_start",
+        "stream": true
+      }
+    ]
+  },
+  "siren_loop": {
+    "subtitle": "cataclysm.sound.siren_loop",
+    "sounds": [
+      {
+        "name": "cataclysm:siren_loop",
+        "stream": true
+      }
+    ]
+  },
+  "all_clear": {
+    "subtitle": "cataclysm.sound.all_clear",
+    "sounds": [
+      {
+        "name": "cataclysm:all_clear",
+        "stream": true
+      }
+    ]
+  },
+  "street_threat": {
+    "subtitle": "cataclysm.sound.street_threat",
+    "sounds": [
+      {
+        "name": "cataclysm:street_threat",
+        "stream": true
+      }
+    ]
+  }
+}

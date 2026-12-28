@@ -1,0 +1,217 @@
+package dev.cataclysm;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleOptions;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageType;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+
+import java.util.*;
+
+/** Взрывы с разрушением порциями: не больше заданного числа блоков за тик. */
+public final class ExplosionManager {
+    /** Датапак может добавить сюда любые блоки: data/cataclysm/tags/blocks/blast_proof.json */
+    private static final TagKey<Block> BLAST_PROOF =
+            TagKey.create(Registries.BLOCK, new ResourceLocation(CataclysmMod.ID, "blast_proof"));
+    static final int FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE; // без выпадения предметов
+
+    static final class Job {
+        final BlockPos center;
+        final int radius;
+        final float power;
+        final boolean fire;
+        final ArrayDeque<BlockPos> queue;
+        final List<BlockPos> destroyed = new ArrayList<>();
+
+        Job(BlockPos center, int radius, float power, boolean fire) {
+            this.center = center;
+            this.radius = radius;
+            this.power = power;
+            this.fire = fire;
+            int reach = (int) Math.ceil(radius * 1.5);
+            List<BlockPos> list = new ArrayList<>();
+            for (BlockPos p : BlockPos.betweenClosed(center.offset(-reach, -radius, -reach), center.offset(reach, reach, reach))) {
+                if (p.distSqr(center) <= (double) reach * reach) list.add(p.immutable());
+            }
+            list.sort(Comparator.comparingDouble(p -> p.distSqr(center)));
+            queue = new ArrayDeque<>(list);
+        }
+    }
+
+    public static void explode(ServerLevel level, Vec3 at, BombType type, boolean sub) {
+        CataclysmData d = CataclysmData.get(level);
+        BlockPos center = BlockPos.containing(at);
+        float power = sub ? 3f : type.power;
+        int radius = (int) Math.round(Math.min(CataclysmConfig.MAX_RADIUS.get(), power * CataclysmConfig.SCALE.get()));
+        radius = Math.max(2, radius);
+        effects(level, at, type, sub, radius);
+        if (CataclysmConfig.HURT.get()) hurt(level, d, at, type, sub);
+        boolean fire = CataclysmConfig.FIRE.get() && (sub || type == BombType.HEAVY);
+        if (CataclysmConfig.DESTROY.get()) d.blasts.add(new Job(center, radius, power, fire));
+        if (type == BombType.GAS) EnvironmentalEffectsManager.addGas(level, d, center);
+        if (fire && level.random.nextInt(3) != 0) EnvironmentalEffectsManager.ignite(level, d, center.above(), 3);
+    }
+
+    public static void tick(ServerLevel level, CataclysmData d) {
+        int budget = CataclysmConfig.BLOCKS_PER_TICK.get();
+        int scans = budget * 8;
+        Set<Block> excluded = d.blasts.isEmpty() ? Set.of() : excluded();
+        while (budget > 0 && scans > 0 && !d.blasts.isEmpty()) {
+            Job job = d.blasts.peek();
+            BlockPos pos = job.queue.poll();
+            if (pos == null) {
+                d.blasts.poll();
+                if (CataclysmConfig.FLOATING.get() > 0 && !job.destroyed.isEmpty()) d.scans.add(new FloatingBlocks.Scan(job));
+                continue;
+            }
+            scans--;
+            if (damage(level, d, job, pos, excluded)) budget--;
+        }
+    }
+
+    static Set<Block> excluded() {
+        Set<Block> set = new HashSet<>();
+        for (String s : CataclysmConfig.EXCLUDED.get().split(",")) {
+            ResourceLocation id = ResourceLocation.tryParse(s.trim());
+            if (id != null) BuiltInRegistries.BLOCK.getOptional(id).ifPresent(set::add);
+        }
+        return set;
+    }
+
+    private static boolean damage(ServerLevel level, CataclysmData d, Job job, BlockPos pos, Set<Block> excluded) {
+        if (!level.hasChunkAt(pos) || level.isOutsideBuildHeight(pos)) return false;
+        BlockState state = level.getBlockState(pos);
+        if (state.isAir() || state.is(Blocks.WATER) || state.is(Blocks.LAVA)) return false;
+        if (state.is(CataclysmMod.SCORCH_FIRE.get())) return false;
+        if (excluded.contains(state.getBlock()) || state.is(BLAST_PROOF) || d.isProtected(pos)) return false;
+        if (state.getDestroySpeed(level, pos) < 0) return false;
+        if (state.hasBlockEntity() && CataclysmConfig.KEEP_CONTAINERS.get()) return false;
+
+        var random = level.random;
+        double dist = Math.sqrt(pos.distSqr(job.center));
+        double ratio = dist / job.radius;
+        boolean vegetation = state.is(BlockTags.LEAVES) || state.is(BlockTags.FLOWERS) || state.canBeReplaced();
+        boolean glass = state.getSoundType() == net.minecraft.world.level.block.SoundType.GLASS;
+        boolean below = pos.getY() < job.center.getY();
+        // без кратеров землю ниже точки удара не трогаем
+        if (below && !CataclysmConfig.CRATERS.get()) return false;
+        // кратер - приплюснутая чаша
+        double shaped = below ? Math.sqrt(dist * dist + Math.pow(job.center.getY() - pos.getY(), 2)) / job.radius : ratio;
+        float resistance = state.getBlock().getExplosionResistance();
+        double force = job.power * (1.15 - shaped) * (0.75 + random.nextDouble() * 0.5) * 1.6;
+
+        BlockState result = null;
+        if ((vegetation || glass) && ratio < 1.5) {
+            result = state.getFluidState().createLegacyBlock();
+        } else if (shaped < 1 && force > resistance * 0.6) {
+            result = state.getFluidState().createLegacyBlock();
+        } else if (ratio < 1.35 && random.nextInt(3) == 0) {
+            if (state.is(Blocks.GRASS_BLOCK) || state.is(Blocks.DIRT)) result = Blocks.COARSE_DIRT.defaultBlockState();
+            else if (state.is(Blocks.STONE)) result = Blocks.COBBLESTONE.defaultBlockState();
+            else if (state.is(Blocks.STONE_BRICKS)) result = Blocks.CRACKED_STONE_BRICKS.defaultBlockState();
+            else if (state.is(Blocks.SAND) && random.nextBoolean()) result = Blocks.GRAVEL.defaultBlockState();
+        }
+        if (result == null || result == state) return false;
+
+        level.setBlock(pos, result, FLAGS);
+        if (result.isAir()) job.destroyed.add(pos);
+        BlockState original = state;
+        for (CataclysmData.Gas g : d.gas) { // запоминаем чистую землю, а не загрязнённую
+            BlockState clean = g.polluted.remove(pos);
+            if (clean != null) original = clean;
+        }
+        d.record(pos, original, result, level.getGameTime());
+        if (random.nextInt(60) == 0) {
+            level.sendParticles(new net.minecraft.core.particles.BlockParticleOption(ParticleTypes.BLOCK, state),
+                    pos.getX() + 0.5, pos.getY() + 1, pos.getZ() + 0.5, 12, 0.4, 0.4, 0.4, 0.3);
+        }
+        if (job.fire && result.isAir() && random.nextInt(25) == 0) {
+            EnvironmentalEffectsManager.ignite(level, d, pos, 2);
+        }
+        return true;
+    }
+
+    private static final ResourceKey<DamageType> BOMB_DAMAGE =
+            ResourceKey.create(Registries.DAMAGE_TYPE, new ResourceLocation(CataclysmMod.ID, "bombardment"));
+
+    /**
+     * Урон без брони: вплотную - directDamage, рядом - от nearDamage до edgeDamage (10 блоков),
+     * дальше плавно до нуля. Броню и защиту от взрывов учитывает сама игра.
+     */
+    private static void hurt(ServerLevel level, CataclysmData d, Vec3 at, BombType type, boolean sub) {
+        double size = sub ? 0.5 : type == BombType.HEAVY ? 1.6 : type == BombType.GAS ? 0.5 : 1;
+        double edge = 10 * size, reach = edge + CataclysmConfig.DAMAGE_FALLOFF.get() * size;
+        var source = new DamageSource(level.registryAccess().registryOrThrow(Registries.DAMAGE_TYPE)
+                .getHolderOrThrow(BOMB_DAMAGE), at);
+        for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(at, at).inflate(reach))) {
+            double dist = e.getBoundingBox().getCenter().distanceTo(at);
+            if (dist > reach || d.isProtected(e.blockPosition())) continue;
+            double damage;
+            if (dist <= 3 * size) damage = CataclysmConfig.DIRECT_DAMAGE.get();
+            else if (dist <= edge) {
+                double t = (dist - 3 * size) / (edge - 3 * size);
+                damage = CataclysmConfig.NEAR_DAMAGE.get() * (1 - t) + CataclysmConfig.EDGE_DAMAGE.get() * t;
+            } else damage = CataclysmConfig.EDGE_DAMAGE.get() * (1 - (dist - edge) / (reach - edge));
+            e.invulnerableTime = 0;
+            e.hurt(source, (float) damage);
+            double f = 1 - dist / reach;
+            Vec3 push = e.position().subtract(at).add(0, 0.6, 0).normalize().scale(f * 1.6);
+            e.push(push.x, push.y, push.z);
+            e.hurtMarked = true;
+        }
+    }
+
+    private static void effects(ServerLevel level, Vec3 at, BombType type, boolean sub, int radius) {
+        boolean heavy = type == BombType.HEAVY;
+        send(level, CataclysmMod.FLASH.get(), at.add(0, 1, 0), heavy ? 6 : 1, heavy ? 2 : 0.1, 0);
+        send(level, ParticleTypes.EXPLOSION_EMITTER, at, heavy ? 4 : 1, radius * 0.3, 0);
+        send(level, CataclysmMod.SMOKE.get(), at.add(0, 1, 0), radius * (sub ? 4 : 10), radius * 0.4, 0.08);
+        send(level, ParticleTypes.LAVA, at, sub ? 5 : radius * 3, radius * 0.3, 0.1);
+        if (heavy) { // кольцо ударной волны и грибовидный столб
+            for (int i = 0; i < 72; i++) {
+                double a = Math.PI * 2 * i / 72;
+                send(level, ParticleTypes.CLOUD, at.add(Math.cos(a) * radius, 0.5, Math.sin(a) * radius), 2, 0.3, 0.05);
+            }
+            for (int h = 2; h < 24; h += 2) {
+                send(level, CataclysmMod.SMOKE.get(), at.add(0, h, 0), h > 18 ? 60 : 12, h > 18 ? 5 : 1, 0.02);
+            }
+        }
+        float volume = (float) ((heavy ? 14 : sub ? 4 : 8) * CataclysmConfig.VOLUME.get());
+        level.playSound(null, at.x, at.y, at.z, (heavy ? CataclysmMod.HEAVY_BLAST : CataclysmMod.BLAST).get(),
+                SoundSource.WEATHER, volume, (sub ? 1.3f : 0.9f) + level.random.nextFloat() * 0.2f);
+        if (type == BombType.GAS) {
+            level.playSound(null, at.x, at.y, at.z, CataclysmMod.HISS.get(), SoundSource.WEATHER, volume * 0.5f, 1f);
+        }
+        if (!sub) {
+            for (ServerPlayer p : level.players()) {
+                double dist = p.position().distanceTo(at);
+                double reach = heavy ? 120 : 48;
+                if (dist < reach) Network.shake(p, (float) ((heavy ? 1.0 : 0.45) * (1 - dist / reach)), heavy && dist < 80);
+            }
+        }
+    }
+
+    static void send(ServerLevel level, ParticleOptions particle, Vec3 at, int count, double spread, double speed) {
+        int amount = Math.max(1, (int) (count * CataclysmConfig.PARTICLES.get()));
+        for (ServerPlayer p : level.players()) {
+            level.sendParticles(p, particle, true, at.x, at.y, at.z, amount, spread, spread * 0.6, spread, speed);
+        }
+    }
+
+    private ExplosionManager() {}
+}
