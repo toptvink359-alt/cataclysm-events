@@ -33,6 +33,11 @@ public class CataclysmData extends SavedData {
         Fire(int life, int generation) { this.life = life; this.generation = generation; }
     }
 
+    public static class District {
+        int hits, damage;
+        long lastHit;
+    }
+
     public record Zone(BlockPos center, int radius) {
         boolean contains(BlockPos p) {
             long dx = p.getX() - center.getX(), dz = p.getZ() - center.getZ();
@@ -46,6 +51,9 @@ public class CataclysmData extends SavedData {
     BlockPos target = BlockPos.ZERO;
     int timer, shellsLeft, nextEvent = -1, restoreTimer;
     boolean paused;
+    int repeatsLeft;
+    UUID targetPlayer;
+    final Map<Long, District> districts = new HashMap<>();
     final LinkedHashMap<BlockPos, Damage> damage = new LinkedHashMap<>();
     final List<Gas> gas = new ArrayList<>();
     final Map<BlockPos, Fire> fires = new HashMap<>();
@@ -54,6 +62,14 @@ public class CataclysmData extends SavedData {
     // только на время работы сервера
     final ArrayDeque<ExplosionManager.Job> blasts = new ArrayDeque<>();
     final ArrayDeque<BlockPos> repairs = new ArrayDeque<>();
+    final ArrayDeque<FloatingBlocks.Scan> scans = new ArrayDeque<>();
+    final ArrayDeque<UUID> recentTargets = new ArrayDeque<>();
+    long lastDistrict = Long.MIN_VALUE;
+
+    static long districtKey(BlockPos pos) {
+        int size = CataclysmConfig.DISTRICT_SIZE.get();
+        return net.minecraft.world.level.ChunkPos.asLong(Math.floorDiv(pos.getX(), size), Math.floorDiv(pos.getZ(), size));
+    }
 
     public static CataclysmData get(ServerLevel level) {
         ServerLevel over = level.getServer().overworld();
@@ -63,6 +79,7 @@ public class CataclysmData extends SavedData {
 
     public void record(BlockPos pos, BlockState before, BlockState after, long time) {
         Damage old = damage.remove(pos);
+        if (old == null) districts.computeIfAbsent(districtKey(pos), k -> new District()).damage++;
         damage.put(pos.immutable(), new Damage(old != null ? old.before() : before, after, time));
         if (damage.size() > MAX_RECORDS) {
             Iterator<BlockPos> it = damage.keySet().iterator();
@@ -73,7 +90,11 @@ public class CataclysmData extends SavedData {
     }
 
     public void forget(BlockPos pos) {
-        if (damage.remove(pos) != null) setDirty();
+        if (damage.remove(pos) != null) {
+            District district = districts.get(districtKey(pos));
+            if (district != null && district.damage > 0) district.damage--;
+            setDirty();
+        }
     }
 
     public boolean isProtected(BlockPos pos) {
@@ -91,6 +112,16 @@ public class CataclysmData extends SavedData {
         d.nextEvent = tag.getInt("next");
         d.restoreTimer = tag.getInt("restoreTimer");
         d.paused = tag.getBoolean("paused");
+        d.repeatsLeft = tag.getInt("repeats");
+        if (tag.hasUUID("targetPlayer")) d.targetPlayer = tag.getUUID("targetPlayer");
+        for (Tag t : tag.getList("districts", Tag.TAG_COMPOUND)) {
+            CompoundTag c = (CompoundTag) t;
+            District district = new District();
+            district.hits = c.getInt("hits");
+            district.damage = c.getInt("damage");
+            district.lastHit = c.getLong("last");
+            d.districts.put(c.getLong("key"), district);
+        }
         for (Tag t : tag.getList("damage", Tag.TAG_COMPOUND)) {
             CompoundTag c = (CompoundTag) t;
             d.damage.put(BlockPos.of(c.getLong("p")), new Damage(
@@ -131,6 +162,18 @@ public class CataclysmData extends SavedData {
         tag.putInt("next", nextEvent);
         tag.putInt("restoreTimer", restoreTimer);
         tag.putBoolean("paused", paused);
+        tag.putInt("repeats", repeatsLeft);
+        if (targetPlayer != null) tag.putUUID("targetPlayer", targetPlayer);
+        ListTag districtList = new ListTag();
+        districts.forEach((key, district) -> {
+            CompoundTag c = new CompoundTag();
+            c.putLong("key", key);
+            c.putInt("hits", district.hits);
+            c.putInt("damage", district.damage);
+            c.putLong("last", district.lastHit);
+            districtList.add(c);
+        });
+        tag.put("districts", districtList);
         ListTag dl = new ListTag();
         damage.forEach((p, v) -> {
             CompoundTag c = new CompoundTag();

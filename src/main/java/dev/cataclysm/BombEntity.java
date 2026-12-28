@@ -55,6 +55,13 @@ public class BombEntity extends Entity {
                 impact(server, hit.getLocation());
                 return;
             }
+            for (net.minecraft.server.level.ServerPlayer p : server.players()) { // попадание в самого игрока
+                var point = p.getBoundingBox().inflate(0.4).clip(from, to);
+                if (!p.isSpectator() && !p.isCreative() && point.isPresent()) {
+                    impact(server, point.get());
+                    return;
+                }
+            }
             if (to.y < server.getMinBuildHeight() || tickCount > 400) {
                 discard();
                 return;
@@ -71,7 +78,7 @@ public class BombEntity extends Entity {
     }
 
     private void trail(Vec3 from, Vec3 motion) {
-        int puffs = isSub() ? 1 : 4;
+        int puffs = isSub() ? 1 : (int) Math.max(4, motion.length() * 3);
         for (int i = 0; i < puffs; i++) {
             Vec3 p = from.subtract(motion.scale((double) i / puffs));
             level().addAlwaysVisibleParticle(CataclysmMod.SMOKE.get(), true, p.x, p.y + 0.5, p.z,

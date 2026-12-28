@@ -5,6 +5,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraftforge.client.gui.overlay.VanillaGuiOverlay;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.*;
 import net.minecraftforge.event.TickEvent;
@@ -13,10 +15,15 @@ import net.minecraftforge.fml.common.Mod;
 
 @Mod.EventBusSubscriber(modid = CataclysmMod.ID, bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public final class ClientSetup {
+    private static final ResourceLocation WATER_ICONS = new ResourceLocation(CataclysmMod.ID, "textures/gui/thirst.png");
 
     @SubscribeEvent
     public static void renderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(CataclysmMod.BOMB.get(), BombRenderer::new);
+        event.registerEntityRenderer(CataclysmMod.AID_WORKER.get(),
+                c -> new NpcRenderer<>(c, "aid", dev.cataclysm.AidWorker::variant));
+        event.registerEntityRenderer(CataclysmMod.MARAUDER.get(),
+                c -> new NpcRenderer<>(c, "marauder", dev.cataclysm.Marauder::variant));
     }
 
     @SubscribeEvent
@@ -29,6 +36,16 @@ public final class ClientSetup {
 
     @SubscribeEvent
     public static void overlays(RegisterGuiOverlaysEvent event) {
+        event.registerAbove(VanillaGuiOverlay.FOOD_LEVEL.id(), "thirst", (gui, g, partial, w, h) -> {
+            if (ClientState.thirst < 0 || !gui.shouldDrawSurvivalElements() || Minecraft.getInstance().options.hideGui) return;
+            int y = h - gui.rightHeight;
+            for (int i = 0; i < 10; i++) {
+                float left = ClientState.thirst - i * 2;
+                int u = left >= 1.5f ? 18 : left >= 0.5f ? 9 : 0;
+                g.blit(WATER_ICONS, w / 2 + 91 - i * 8 - 9, y, u, 0, 9, 9, 27, 9);
+            }
+            gui.rightHeight += 10;
+        });
         event.registerAboveAll("air_raid", (gui, g, partial, w, h) -> draw(g, w, h));
     }
 
@@ -37,6 +54,9 @@ public final class ClientSetup {
             g.fill(0, 0, w, h, (ClientState.flashTicks * 16) << 24 | 0xFFF0D0);
         }
         Font font = Minecraft.getInstance().font;
+        if (ClientState.radiation > 0) {
+            g.drawString(font, Component.translatable("cataclysm.radiation.hud", ClientState.radiation), 6, h / 2, 0x80FF40);
+        }
         if (!ClientState.overlay) return;
         if (ClientState.phase == ClientState.IDLE) {
             if (ClientState.clearTicks > 0) {

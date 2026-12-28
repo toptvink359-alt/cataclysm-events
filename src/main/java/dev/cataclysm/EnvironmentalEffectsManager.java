@@ -74,6 +74,10 @@ public final class EnvironmentalEffectsManager {
             if (!CataclysmConfig.HURT.get()) continue;
             for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(g.center).inflate(r, 4, r))) {
                 if (e.position().distanceTo(c) > r + 1 || d.isProtected(e.blockPosition())) continue;
+                if (e instanceof net.minecraft.server.level.ServerPlayer p && CataclysmConfig.RADIATION.get()) {
+                    SurvivalManager.expose(p); // игроки накапливают дозу постепенно
+                    continue;
+                }
                 e.addEffect(new MobEffectInstance(CataclysmMod.CONTAMINATION.get(), 100));
                 e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 60));
             }

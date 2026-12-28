@@ -8,6 +8,11 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.item.CreativeModeTabs;
+import net.minecraft.world.item.Item;
+import net.minecraftforge.common.ForgeSpawnEggItem;
+import net.minecraftforge.event.BuildCreativeModeTabContentsEvent;
+import net.minecraftforge.event.entity.EntityAttributeCreationEvent;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
@@ -40,7 +45,10 @@ public class CataclysmMod {
     public static final RegistryObject<SimpleParticleType> GAS = particle("gas_cloud");
     public static final RegistryObject<SimpleParticleType> REPAIR = particle("repair_spark");
 
-    public static final RegistryObject<SoundEvent> SIREN = sound("siren");
+    public static final RegistryObject<SoundEvent> ALARM_START = sound("alarm_start");
+    public static final RegistryObject<SoundEvent> SIREN_LOOP = sound("siren_loop");
+    public static final RegistryObject<SoundEvent> STREET_THREAT = sound("street_threat");
+    public static final RegistryObject<SoundEvent> IODINE_USE = sound("iodine_use");
     public static final RegistryObject<SoundEvent> WHISTLE = sound("whistle");
     public static final RegistryObject<SoundEvent> BLAST = sound("blast");
     public static final RegistryObject<SoundEvent> HEAVY_BLAST = sound("heavy_blast");
@@ -54,6 +62,37 @@ public class CataclysmMod {
                     .noCollission().instabreak().noLootTable().lightLevel(s -> 14)));
 
     public static final RegistryObject<MobEffect> CONTAMINATION = EFFECTS.register("contamination", ContaminationEffect::new);
+
+    private static final DeferredRegister<Item> ITEMS = DeferredRegister.create(ForgeRegistries.ITEMS, ID);
+
+    public static final RegistryObject<EntityType<AidWorker>> AID_WORKER = ENTITIES.register("aid_worker", () ->
+            EntityType.Builder.<AidWorker>of(AidWorker::new, MobCategory.MISC)
+                    .sized(0.6f, 1.95f).clientTrackingRange(10).build("aid_worker"));
+    public static final RegistryObject<EntityType<Marauder>> MARAUDER = ENTITIES.register("marauder", () ->
+            EntityType.Builder.<Marauder>of(Marauder::new, MobCategory.MONSTER)
+                    .sized(0.6f, 1.95f).clientTrackingRange(10).build("marauder"));
+
+    public static final RegistryObject<Item> IODINE = ITEMS.register("iodine", () -> new SurvivalItem(true));
+    public static final RegistryObject<Item> WATER = ITEMS.register("water_bottle", () -> new SurvivalItem(false));
+    public static final RegistryObject<Item> AID_EGG = ITEMS.register("aid_worker_spawn_egg", () ->
+            new ForgeSpawnEggItem(AID_WORKER, 0xF0F0F0, 0xD02020, new Item.Properties()));
+    public static final RegistryObject<Item> MARAUDER_EGG = ITEMS.register("marauder_spawn_egg", () ->
+            new ForgeSpawnEggItem(MARAUDER, 0x5A4632, 0x202020, new Item.Properties()));
+
+    private static void attributes(EntityAttributeCreationEvent event) {
+        event.put(AID_WORKER.get(), AidWorker.attributes().build());
+        event.put(MARAUDER.get(), Marauder.attributes().build());
+    }
+
+    private static void creativeTabs(BuildCreativeModeTabContentsEvent event) {
+        if (event.getTabKey() == CreativeModeTabs.FOOD_AND_DRINKS) {
+            event.accept(IODINE.get());
+            event.accept(WATER.get());
+        } else if (event.getTabKey() == CreativeModeTabs.SPAWN_EGGS) {
+            event.accept(AID_EGG.get());
+            event.accept(MARAUDER_EGG.get());
+        }
+    }
 
     private static RegistryObject<SimpleParticleType> particle(String name) {
         return PARTICLES.register(name, () -> new SimpleParticleType(true));
@@ -70,6 +109,9 @@ public class CataclysmMod {
         SOUNDS.register(bus);
         BLOCKS.register(bus);
         EFFECTS.register(bus);
+        ITEMS.register(bus);
+        bus.addListener(CataclysmMod::attributes);
+        bus.addListener(CataclysmMod::creativeTabs);
         bus.addListener(CataclysmConfig::onConfig);
         ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, CataclysmConfig.SPEC);
         Network.register();

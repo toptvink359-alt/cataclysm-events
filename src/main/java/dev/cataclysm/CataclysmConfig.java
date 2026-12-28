@@ -42,47 +42,86 @@ public final class CataclysmConfig {
         }
     }
 
-    // Страница 0: бомбардировки
     public static final ForgeConfigSpec.BooleanValue AUTO = bool("auto", 0, true);
     public static final ForgeConfigSpec.IntValue MIN_INTERVAL = integer("minInterval", 0, 900, 30, 86400);
     public static final ForgeConfigSpec.IntValue MAX_INTERVAL = integer("maxInterval", 0, 2400, 30, 86400);
-    public static final ForgeConfigSpec.IntValue WARNING_SECONDS = integer("warningSeconds", 0, 30, 10, 600);
     public static final ForgeConfigSpec.IntValue SHELLS = integer("shells", 0, 8, 1, 64);
     public static final ForgeConfigSpec.IntValue ZONE_RADIUS = integer("zoneRadius", 0, 40, 8, 128);
-    public static final ForgeConfigSpec.IntValue TARGET_DISTANCE = integer("targetDistance", 0, 48, 0, 160);
-    public static final ForgeConfigSpec.IntValue WEIGHT_NORMAL = integer("weightNormal", 0, 50, 0, 1000);
-    public static final ForgeConfigSpec.IntValue WEIGHT_CLUSTER = integer("weightCluster", 0, 25, 0, 1000);
-    public static final ForgeConfigSpec.IntValue WEIGHT_GAS = integer("weightGas", 0, 15, 0, 1000);
-    public static final ForgeConfigSpec.IntValue WEIGHT_HEAVY = integer("weightHeavy", 0, 10, 0, 1000);
-
-    // Страница 1: разрушения
-    public static final ForgeConfigSpec.BooleanValue DESTROY = bool("destroyBlocks", 1, true);
-    public static final ForgeConfigSpec.DoubleValue SCALE = decimal("destructionScale", 1, 1.0, 0.2, 3.0);
-    public static final ForgeConfigSpec.IntValue MAX_RADIUS = integer("maxBlastRadius", 1, 14, 2, 24);
-    public static final ForgeConfigSpec.BooleanValue CRATERS = bool("craters", 1, true);
-    public static final ForgeConfigSpec.BooleanValue FIRE = bool("fire", 1, true);
-    public static final ForgeConfigSpec.BooleanValue HURT = bool("affectPlayers", 1, true);
-    public static final ForgeConfigSpec.BooleanValue KEEP_CONTAINERS = bool("protectContainers", 1, true);
-    public static final ForgeConfigSpec.IntValue BLOCKS_PER_TICK = integer("blocksPerTick", 1, 600, 50, 5000);
-    public static final ForgeConfigSpec.ConfigValue<String> EXCLUDED = text("excludedBlocks", 1,
+    public static final ForgeConfigSpec.IntValue WEIGHT_NORMAL = integer("weightNormal", 0, 50, 0, 100);
+    public static final ForgeConfigSpec.IntValue WEIGHT_CLUSTER = integer("weightCluster", 0, 25, 0, 100);
+    public static final ForgeConfigSpec.IntValue WEIGHT_GAS = integer("weightGas", 0, 15, 0, 100);
+    public static final ForgeConfigSpec.IntValue WEIGHT_HEAVY = integer("weightHeavy", 0, 10, 0, 100);
+    public static final ForgeConfigSpec.BooleanValue ENABLE_NORMAL = bool("enableNormal", 0, true);
+    public static final ForgeConfigSpec.BooleanValue ENABLE_CLUSTER = bool("enableCluster", 0, true);
+    public static final ForgeConfigSpec.BooleanValue ENABLE_GAS = bool("enableGas", 0, true);
+    public static final ForgeConfigSpec.BooleanValue ENABLE_HEAVY = bool("enableHeavy", 0, true);
+    public static final ForgeConfigSpec.IntValue WEIGHT_PHOSPHORUS = integer("weightPhosphorus", 0, 15, 0, 100);
+    public static final ForgeConfigSpec.BooleanValue ENABLE_PHOSPHORUS = bool("enablePhosphorus", 0, true);
+    public static final ForgeConfigSpec.IntValue BLIND_SECONDS = integer("blindSeconds", 0, 8, 1, 60);
+    public static final ForgeConfigSpec.IntValue BLIND_RADIUS = integer("blindRadius", 0, 20, 4, 64);
+    public static final ForgeConfigSpec.DoubleValue SPEED_PHOSPHORUS = decimal("speedPhosphorus", 3, 2.4, 0.5, 3.8);
+    public static final ForgeConfigSpec.IntValue TARGET_DISTANCE = integer("targetDistance", 1, 48, 0, 160);
+    public static final ForgeConfigSpec.IntValue PLAYER_EVENT = integer("playerTargetChance", 1, 40, 0, 100);
+    public static final ForgeConfigSpec.IntValue DIRECT_CHANCE = integer("directHitChance", 1, 20, 0, 100);
+    public static final ForgeConfigSpec.IntValue NEAR_CHANCE = integer("nearHitChance", 1, 35, 0, 100);
+    public static final ForgeConfigSpec.IntValue REPEAT_CHANCE = integer("repeatChance", 1, 25, 0, 100);
+    public static final ForgeConfigSpec.IntValue REPEAT_COUNT = integer("repeatCount", 1, 1, 0, 5);
+    public static final ForgeConfigSpec.IntValue REPEAT_PAUSE = integer("repeatPause", 1, 8, 1, 120);
+    public static final ForgeConfigSpec.BooleanValue QUEUE = bool("districtQueue", 2, true);
+    public static final ForgeConfigSpec.IntValue DISTRICT_SIZE = integer("districtSize", 2, 64, 16, 256);
+    public static final ForgeConfigSpec.IntValue DISTRICT_COOLDOWN = integer("districtCooldown", 2, 1800, 0, 86400);
+    public static final ForgeConfigSpec.IntValue DISTRICT_PRIORITY = integer("districtPriority", 2, 10, 0, 100);
+    public static final ForgeConfigSpec.DoubleValue SPEED_NORMAL = decimal("speedNormal", 3, 3.0, 0.5, 3.8);
+    public static final ForgeConfigSpec.DoubleValue SPEED_CLUSTER = decimal("speedCluster", 3, 2.6, 0.5, 3.8);
+    public static final ForgeConfigSpec.DoubleValue SPEED_GAS = decimal("speedGas", 3, 2.2, 0.5, 3.8);
+    public static final ForgeConfigSpec.DoubleValue SPEED_HEAVY = decimal("speedHeavy", 3, 1.8, 0.5, 3.8);
+    public static final ForgeConfigSpec.BooleanValue DESTROY = bool("destroyBlocks", 4, true);
+    public static final ForgeConfigSpec.DoubleValue SCALE = decimal("destructionScale", 4, 1.0, 0.2, 3.0);
+    public static final ForgeConfigSpec.IntValue MAX_RADIUS = integer("maxBlastRadius", 4, 14, 2, 24);
+    public static final ForgeConfigSpec.BooleanValue CRATERS = bool("craters", 4, true);
+    public static final ForgeConfigSpec.BooleanValue FIRE = bool("fire", 4, true);
+    public static final ForgeConfigSpec.BooleanValue KEEP_CONTAINERS = bool("protectContainers", 4, true);
+    public static final ForgeConfigSpec.BooleanValue HURT = bool("affectPlayers", 4, true);
+    public static final ForgeConfigSpec.DoubleValue DIRECT_DAMAGE = decimal("directDamage", 4, 1000.0, 0.0, 5000.0);
+    public static final ForgeConfigSpec.DoubleValue NEAR_DAMAGE = decimal("nearDamage", 4, 60.0, 0.0, 500.0);
+    public static final ForgeConfigSpec.DoubleValue EDGE_DAMAGE = decimal("edgeDamage", 4, 18.0, 0.0, 100.0);
+    public static final ForgeConfigSpec.IntValue DAMAGE_FALLOFF = integer("damageFalloff", 4, 20, 1, 64);
+    public static final ForgeConfigSpec.IntValue FLOATING = integer("floatingMode", 5, 2, 0, 2);
+    public static final ForgeConfigSpec.IntValue FLOATING_LIMIT = integer("floatingMaxCluster", 5, 300, 8, 2000);
+    public static final ForgeConfigSpec.IntValue WARNING_SECONDS = integer("warningSeconds", 6, 30, 12, 600);
+    public static final ForgeConfigSpec.BooleanValue SIRENS = bool("sirens", 6, true);
+    public static final ForgeConfigSpec.BooleanValue OVERLAY = bool("screenWarnings", 6, true);
+    public static final ForgeConfigSpec.DoubleValue VOLUME = decimal("volume", 6, 1.0, 0.0, 2.0);
+    public static final ForgeConfigSpec.BooleanValue RADIATION = bool("radiation", 7, true);
+    public static final ForgeConfigSpec.DoubleValue RAD_RATE = decimal("radRate", 7, 2.0, 0.1, 20.0);
+    public static final ForgeConfigSpec.IntValue RAD_SICK = integer("radSickSeconds", 7, 120, 0, 3600);
+    public static final ForgeConfigSpec.DoubleValue RAD_STRENGTH = decimal("radStrength", 7, 1.0, 0.0, 3.0);
+    public static final ForgeConfigSpec.IntValue IODINE = integer("iodinePower", 7, 80, 10, 300);
+    public static final ForgeConfigSpec.DoubleValue RAD_RECOVERY = decimal("radRecovery", 7, 0.25, 0.0, 5.0);
+    public static final ForgeConfigSpec.BooleanValue THIRST = bool("thirst", 8, true);
+    public static final ForgeConfigSpec.DoubleValue THIRST_MINUTES = decimal("thirstMinutes", 8, 20.0, 2.0, 120.0);
+    public static final ForgeConfigSpec.IntValue WATER_RESTORE = integer("waterRestore", 8, 8, 1, 20);
+    public static final ForgeConfigSpec.BooleanValue AID = bool("aidWorkers", 9, true);
+    public static final ForgeConfigSpec.IntValue AID_MAX = integer("aidMax", 9, 6, 0, 30);
+    public static final ForgeConfigSpec.IntValue AID_COOLDOWN = integer("aidCooldownMinutes", 9, 20, 1, 180);
+    public static final ForgeConfigSpec.BooleanValue MARAUDERS = bool("marauders", 10, true);
+    public static final ForgeConfigSpec.IntValue MARAUDER_MAX = integer("marauderMax", 10, 8, 0, 40);
+    public static final ForgeConfigSpec.IntValue MARAUDER_INTERVAL = integer("marauderInterval", 10, 300, 30, 3600);
+    public static final ForgeConfigSpec.DoubleValue MARAUDER_HEALTH = decimal("marauderHealth", 10, 24.0, 4.0, 100.0);
+    public static final ForgeConfigSpec.DoubleValue MARAUDER_DAMAGE = decimal("marauderDamage", 10, 3.0, 0.0, 20.0);
+    public static final ForgeConfigSpec.DoubleValue MARAUDER_SPEED = decimal("marauderSpeed", 10, 0.3, 0.15, 0.45);
+    public static final ForgeConfigSpec.IntValue MARAUDER_DETECT = integer("marauderDetect", 10, 20, 4, 64);
+    public static final ForgeConfigSpec.IntValue MARAUDER_CHASE = integer("marauderChase", 10, 40, 8, 96);
+    public static final ForgeConfigSpec.IntValue BLOCKS_PER_TICK = integer("blocksPerTick", 11, 600, 50, 5000);
+    public static final ForgeConfigSpec.DoubleValue PARTICLES = decimal("particleAmount", 11, 1.0, 0.1, 1.0);
+    public static final ForgeConfigSpec.BooleanValue RESTORE = bool("restore", 11, true);
+    public static final ForgeConfigSpec.IntValue RESTORE_INTERVAL = integer("restoreInterval", 11, 180, 20, 86400);
+    public static final ForgeConfigSpec.IntValue RESTORE_DELAY = integer("restoreDelay", 11, 120, 0, 86400);
+    public static final ForgeConfigSpec.IntValue RESTORE_RADIUS = integer("restoreRadius", 11, 6, 2, 16);
+    public static final ForgeConfigSpec.IntValue RESTORE_LIMIT = integer("restoreLimit", 11, 120, 5, 1000);
+    public static final ForgeConfigSpec.IntValue RESTORE_TICKS = integer("restoreTicksPerBlock", 11, 4, 1, 100);
+    public static final ForgeConfigSpec.ConfigValue<String> EXCLUDED = text("excludedBlocks", 4,
             "minecraft:obsidian,minecraft:beacon,minecraft:spawner");
-
-    // Страница 2: восстановление
-    public static final ForgeConfigSpec.BooleanValue RESTORE = bool("restore", 2, true);
-    public static final ForgeConfigSpec.IntValue RESTORE_INTERVAL = integer("restoreInterval", 2, 180, 20, 86400);
-    public static final ForgeConfigSpec.IntValue RESTORE_DELAY = integer("restoreDelay", 2, 120, 0, 86400);
-    public static final ForgeConfigSpec.IntValue RESTORE_RADIUS = integer("restoreRadius", 2, 6, 2, 16);
-    public static final ForgeConfigSpec.IntValue RESTORE_LIMIT = integer("restoreLimit", 2, 120, 5, 1000);
-    public static final ForgeConfigSpec.IntValue RESTORE_TICKS = integer("restoreTicksPerBlock", 2, 4, 1, 100);
-
-    // Страница 3: прочее
-    public static final ForgeConfigSpec.BooleanValue SIRENS = bool("sirens", 3, true);
-    public static final ForgeConfigSpec.BooleanValue OVERLAY = bool("screenWarnings", 3, true);
-    public static final ForgeConfigSpec.DoubleValue VOLUME = decimal("volume", 3, 1.0, 0.0, 2.0);
-    public static final ForgeConfigSpec.BooleanValue ENABLE_NORMAL = bool("enableNormal", 3, true);
-    public static final ForgeConfigSpec.BooleanValue ENABLE_CLUSTER = bool("enableCluster", 3, true);
-    public static final ForgeConfigSpec.BooleanValue ENABLE_GAS = bool("enableGas", 3, true);
-    public static final ForgeConfigSpec.BooleanValue ENABLE_HEAVY = bool("enableHeavy", 3, true);
 
     public static final ForgeConfigSpec SPEC = B.build();
 

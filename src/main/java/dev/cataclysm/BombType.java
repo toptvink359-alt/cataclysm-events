@@ -8,7 +8,8 @@ public enum BombType {
     NORMAL(7f, 0xB0B0B0, ChatFormatting.RED),
     CLUSTER(5f, 0xE0A020, ChatFormatting.GOLD),
     GAS(3f, 0x70D040, ChatFormatting.GREEN),
-    HEAVY(12f, 0x802020, ChatFormatting.DARK_RED);
+    HEAVY(12f, 0x802020, ChatFormatting.DARK_RED),
+    PHOSPHORUS(3f, 0xF4F4D8, ChatFormatting.WHITE);
 
     public final float power;
     public final int color;
@@ -28,6 +29,7 @@ public enum BombType {
             case CLUSTER -> CataclysmConfig.ENABLE_CLUSTER.get();
             case GAS -> CataclysmConfig.ENABLE_GAS.get();
             case HEAVY -> CataclysmConfig.ENABLE_HEAVY.get();
+            case PHOSPHORUS -> CataclysmConfig.ENABLE_PHOSPHORUS.get();
         };
     }
 
@@ -37,6 +39,7 @@ public enum BombType {
             case CLUSTER -> CataclysmConfig.WEIGHT_CLUSTER.get();
             case GAS -> CataclysmConfig.WEIGHT_GAS.get();
             case HEAVY -> CataclysmConfig.WEIGHT_HEAVY.get();
+            case PHOSPHORUS -> CataclysmConfig.WEIGHT_PHOSPHORUS.get();
         };
     }
 

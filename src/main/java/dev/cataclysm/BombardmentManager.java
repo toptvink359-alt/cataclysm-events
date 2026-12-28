@@ -43,6 +43,12 @@ public final class BombardmentManager {
         if (type == null || target == null) return false;
         d.type = type;
         d.target = target;
+        d.repeatsLeft = level.random.nextInt(100) < CataclysmConfig.REPEAT_CHANCE.get() ? CataclysmConfig.REPEAT_COUNT.get() : 0;
+        long key = CataclysmData.districtKey(target);
+        CataclysmData.District district = d.districts.computeIfAbsent(key, k -> new CataclysmData.District());
+        district.hits++;
+        district.lastHit = level.getGameTime();
+        d.lastDistrict = key;
         d.phase = CataclysmData.Phase.WARNING;
         d.timer = CataclysmConfig.WARNING_SECONDS.get() * 20;
         if (type == BombType.HEAVY) d.timer += 200;
@@ -72,18 +78,56 @@ public final class BombardmentManager {
         return null;
     }
 
+    /** Выбор цели: игрок или район. Недавно поражённые и сильно разрушенные районы выбираются реже. */
     private static BlockPos chooseTarget(ServerLevel level, CataclysmData d) {
+        d.targetPlayer = null;
+        List<ServerPlayer> players = level.players().stream()
+                .filter(p -> !p.isSpectator() && !d.isProtected(p.blockPosition())).toList();
+        if (players.isEmpty()) return null;
+        if (level.random.nextInt(100) < CataclysmConfig.PLAYER_EVENT.get()) {
+            // недавно выбранных игроков пропускаем
+            List<ServerPlayer> fresh = players.stream().filter(p -> !d.recentTargets.contains(p.getUUID())).toList();
+            List<ServerPlayer> pool = fresh.isEmpty() ? players : fresh;
+            ServerPlayer p = pool.get(level.random.nextInt(pool.size()));
+            d.targetPlayer = p.getUUID();
+            d.recentTargets.addLast(p.getUUID());
+            while (d.recentTargets.size() > Math.max(1, players.size() / 2)) d.recentTargets.removeFirst();
+            return p.blockPosition();
+        }
+        long now = level.getGameTime();
+        long cooldown = CataclysmConfig.DISTRICT_COOLDOWN.get() * 20L;
+        d.districts.values().removeIf(v -> v.damage <= 0 && now - v.lastHit > cooldown * 4);
         int dist = CataclysmConfig.TARGET_DISTANCE.get();
-        List<ServerPlayer> players = level.players();
-        for (int attempt = 0; attempt < 24; attempt++) {
+        List<BlockPos> candidates = new ArrayList<>();
+        List<Double> weights = new ArrayList<>();
+        double total = 0;
+        for (int i = 0; i < 24; i++) {
             ServerPlayer p = players.get(level.random.nextInt(players.size()));
             int x = p.getBlockX() + level.random.nextInt(dist * 2 + 1) - dist;
             int z = p.getBlockZ() + level.random.nextInt(dist * 2 + 1) - dist;
             BlockPos probe = new BlockPos(x, p.getBlockY(), z);
             if (!level.isPositionEntityTicking(probe) || d.isProtected(probe)) continue;
-            return new BlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z), z);
+            double weight = 1;
+            long key = CataclysmData.districtKey(probe);
+            CataclysmData.District v = d.districts.get(key);
+            if (CataclysmConfig.QUEUE.get()) {
+                if (v != null) {
+                    if (now - v.lastHit < cooldown) weight *= CataclysmConfig.DISTRICT_PRIORITY.get() / 100.0;
+                    weight /= 1 + v.hits * 0.25 + v.damage / 2000.0;
+                }
+                if (key == d.lastDistrict) weight *= 0.05;
+            }
+            weight = Math.max(weight, 0.001);
+            candidates.add(new BlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z), z));
+            weights.add(weight);
+            total += weight;
         }
-        return null;
+        double roll = level.random.nextDouble() * total;
+        for (int i = 0; i < candidates.size(); i++) {
+            roll -= weights.get(i);
+            if (roll <= 0) return candidates.get(i);
+        }
+        return candidates.isEmpty() ? null : candidates.get(candidates.size() - 1);
     }
 
     private static void tickWarning(ServerLevel level, CataclysmData d) {
@@ -95,7 +139,7 @@ public final class BombardmentManager {
             d.timer = 0;
             Network.warning(level, d, false);
         } else if (d.timer % 20 == 0) {
-            Network.warning(level, d, d.timer % 200 == 0);
+            Network.warning(level, d, false);
         }
     }
 
@@ -106,33 +150,63 @@ public final class BombardmentManager {
                 launch(level, d);
                 d.shellsLeft--;
                 d.timer = 8 + level.random.nextInt(d.type == BombType.HEAVY ? 50 : 24);
-                if (d.shellsLeft == 0) d.timer = 200;
+                if (d.shellsLeft == 0) d.timer = 100;
             }
         } else if (--d.timer <= 0) {
+            if (d.repeatsLeft > 0) {
+                d.repeatsLeft--;
+                d.shellsLeft = Math.max(1, CataclysmConfig.SHELLS.get() / (d.type == BombType.HEAVY ? 3 : 1));
+                d.timer = CataclysmConfig.REPEAT_PAUSE.get() * 20;
+                broadcast(level, Component.translatable("cataclysm.repeat", d.target.getX(), d.target.getZ())
+                        .withStyle(d.type.format));
+                return;
+            }
             finish(level, d);
         }
     }
 
     private static void launch(ServerLevel level, CataclysmData d) {
         RandomSource r = level.random;
-        int radius = CataclysmConfig.ZONE_RADIUS.get();
-        double angle = r.nextDouble() * Math.PI * 2, len = Math.sqrt(r.nextDouble()) * radius;
-        int x = d.target.getX() + (int) (Math.cos(angle) * len);
-        int z = d.target.getZ() + (int) (Math.sin(angle) * len);
-        if (!level.isPositionEntityTicking(new BlockPos(x, d.target.getY(), z))) return;
-        int ground = level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z);
-        Vec3 aim = new Vec3(x + 0.5, ground, z + 0.5);
-        Vec3 from = aim.add(r.nextInt(31) - 15, 90, r.nextInt(31) - 15);
-        double speed = d.type == BombType.HEAVY ? 1.1 : 1.8;
-        BombEntity bomb = new BombEntity(level, d.type, false, from, aim.subtract(from).normalize().scale(speed));
-        level.addFreshEntity(bomb);
-        level.playSound(null, x, ground + 12, z, CataclysmMod.WHISTLE.get(), net.minecraft.sounds.SoundSource.WEATHER,
+        double speed = switch (d.type) {
+            case NORMAL -> CataclysmConfig.SPEED_NORMAL.get();
+            case CLUSTER -> CataclysmConfig.SPEED_CLUSTER.get();
+            case GAS -> CataclysmConfig.SPEED_GAS.get();
+            case HEAVY -> CataclysmConfig.SPEED_HEAVY.get();
+            case PHOSPHORUS -> CataclysmConfig.SPEED_PHOSPHORUS.get();
+        };
+        ServerPlayer target = d.targetPlayer == null ? null : level.getServer().getPlayerList().getPlayer(d.targetPlayer);
+        if (target != null && (target.level() != level || !target.isAlive() || target.isSpectator()
+                || d.isProtected(target.blockPosition()))) target = null;
+        double x, z;
+        Vec3 aim = null;
+        int roll = r.nextInt(100);
+        if (target != null && roll < CataclysmConfig.DIRECT_CHANCE.get()) {
+            aim = target.position(); // прямое наведение на текущую позицию игрока
+            x = aim.x;
+            z = aim.z;
+        } else if (target != null && roll < CataclysmConfig.DIRECT_CHANCE.get() + CataclysmConfig.NEAR_CHANCE.get()) {
+            double angle = r.nextDouble() * Math.PI * 2, len = 4 + r.nextDouble() * 8;
+            x = target.getX() + Math.cos(angle) * len;
+            z = target.getZ() + Math.sin(angle) * len;
+        } else {
+            int radius = CataclysmConfig.ZONE_RADIUS.get();
+            double angle = r.nextDouble() * Math.PI * 2, len = Math.sqrt(r.nextDouble()) * radius;
+            x = d.target.getX() + Math.cos(angle) * len;
+            z = d.target.getZ() + Math.sin(angle) * len;
+        }
+        if (!level.isPositionEntityTicking(BlockPos.containing(x, d.target.getY(), z))) return;
+        if (aim == null) aim = new Vec3(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING, (int) Math.floor(x), (int) Math.floor(z)), z);
+        Vec3 from = aim.add(r.nextInt(21) - 10, 90, r.nextInt(21) - 10);
+        level.addFreshEntity(new BombEntity(level, d.type, false, from, aim.subtract(from).normalize().scale(speed)));
+        level.playSound(null, aim.x, aim.y + 12, aim.z, CataclysmMod.WHISTLE.get(), net.minecraft.sounds.SoundSource.WEATHER,
                 (float) (6 * CataclysmConfig.VOLUME.get()), 0.85f + r.nextFloat() * 0.3f);
     }
 
     public static void finish(ServerLevel level, CataclysmData d) {
         d.phase = CataclysmData.Phase.IDLE;
         d.shellsLeft = 0;
+        d.repeatsLeft = 0;
+        d.targetPlayer = null;
         d.timer = 0;
         d.restoreTimer = 0;
         schedule(level, d);

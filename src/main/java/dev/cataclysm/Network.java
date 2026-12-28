@@ -17,11 +17,12 @@ import java.util.Map;
 import java.util.Optional;
 
 public final class Network {
-    private static final String VERSION = "1";
+    private static final String VERSION = "2";
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(CataclysmMod.ID, "main"), () -> VERSION, VERSION::equals, VERSION::equals);
 
-    public record Warning(int phase, int type, int seconds, int x, int z, boolean siren, boolean overlay, float volume) {}
+    public record Warning(int phase, int type, int seconds, int x, int z, boolean announce, boolean sirens, boolean overlay, float volume) {}
+    public record Status(float thirst, int radiation) {}
     public record Shake(float strength, boolean flash) {}
     public record OpenSettings(Map<String, String> values) {}
     public record SaveSettings(Map<String, String> values) {}
@@ -29,9 +30,9 @@ public final class Network {
     public static void register() {
         CHANNEL.registerMessage(0, Warning.class, (m, b) -> {
             b.writeVarInt(m.phase); b.writeVarInt(m.type); b.writeVarInt(m.seconds);
-            b.writeInt(m.x); b.writeInt(m.z); b.writeBoolean(m.siren); b.writeBoolean(m.overlay); b.writeFloat(m.volume);
+            b.writeInt(m.x); b.writeInt(m.z); b.writeBoolean(m.announce); b.writeBoolean(m.sirens); b.writeBoolean(m.overlay); b.writeFloat(m.volume);
         }, b -> new Warning(b.readVarInt(), b.readVarInt(), b.readVarInt(), b.readInt(), b.readInt(),
-                b.readBoolean(), b.readBoolean(), b.readFloat()), (m, ctx) -> {
+                b.readBoolean(), b.readBoolean(), b.readBoolean(), b.readFloat()), (m, ctx) -> {
             ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> ClientState.warning(m)));
             ctx.get().setPacketHandled(true);
         }, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
@@ -62,6 +63,17 @@ public final class Network {
             });
             ctx.get().setPacketHandled(true);
         }, Optional.of(NetworkDirection.PLAY_TO_SERVER));
+
+        CHANNEL.registerMessage(4, Status.class, (m, b) -> {
+            b.writeFloat(m.thirst); b.writeVarInt(m.radiation);
+        }, b -> new Status(b.readFloat(), b.readVarInt()), (m, ctx) -> {
+            ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> ClientState.status(m)));
+            ctx.get().setPacketHandled(true);
+        }, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+    }
+
+    static void status(ServerPlayer player, float thirst, int radiation) {
+        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), new Status(thirst, radiation));
     }
 
     private static void write(FriendlyByteBuf buf, Map<String, String> map) {
@@ -76,9 +88,9 @@ public final class Network {
         return map;
     }
 
-    private static Warning packet(CataclysmData d, boolean siren) {
+    private static Warning packet(CataclysmData d, boolean sound) {
         return new Warning(d.phase.ordinal(), d.type.ordinal(), d.timer / 20, d.target.getX(), d.target.getZ(),
-                siren && CataclysmConfig.SIRENS.get(), CataclysmConfig.OVERLAY.get(),
+                sound, CataclysmConfig.SIRENS.get(), CataclysmConfig.OVERLAY.get(),
                 CataclysmConfig.VOLUME.get().floatValue());
     }
 
@@ -89,7 +101,7 @@ public final class Network {
     static void warningTo(ServerPlayer player) {
         CataclysmData d = CataclysmData.get(player.serverLevel());
         if (d.phase != CataclysmData.Phase.IDLE) {
-            CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), packet(d, d.phase == CataclysmData.Phase.WARNING));
+            CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), packet(d, false));
         }
     }
 
