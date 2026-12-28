@@ -8,10 +8,12 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
-import net.minecraft.world.item.CreativeModeTabs;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.CreativeModeTab;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Item;
 import net.minecraftforge.common.ForgeSpawnEggItem;
-import net.minecraftforge.event.BuildCreativeModeTabContentsEvent;
 import net.minecraftforge.event.entity.EntityAttributeCreationEvent;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockBehaviour;
@@ -79,19 +81,42 @@ public class CataclysmMod {
     public static final RegistryObject<Item> MARAUDER_EGG = ITEMS.register("marauder_spawn_egg", () ->
             new ForgeSpawnEggItem(MARAUDER, 0x5A4632, 0x202020, new Item.Properties()));
 
+    private static final DeferredRegister<CreativeModeTab> TABS = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, ID);
+
+    public static final RegistryObject<EntityType<DroneEntity>> DRONE = ENTITIES.register("drone", () ->
+            EntityType.Builder.<DroneEntity>of(DroneEntity::new, MobCategory.MISC)
+                    .sized(1.2f, 0.6f).clientTrackingRange(16).updateInterval(1)
+                    .setShouldReceiveVelocityUpdates(true).noSave().build("drone"));
+    public static final RegistryObject<Block> AIR_DEFENSE = BLOCKS.register("air_defense", () ->
+            new AirDefenseBlock(BlockBehaviour.Properties.of().mapColor(MapColor.METAL)
+                    .strength(4f, 1200f).requiresCorrectToolForDrops()));
+    public static final RegistryObject<Item> AIR_DEFENSE_ITEM = ITEMS.register("air_defense", () ->
+            new BlockItem(AIR_DEFENSE.get(), new Item.Properties()));
+    public static final RegistryObject<Item> SHRAPNEL = ITEMS.register("shrapnel", () -> new Item(new Item.Properties()));
+    public static final RegistryObject<Item> ARTILLERY_SIGNAL = ITEMS.register("artillery_signal", () ->
+            new SignalItem(BombType.ARTILLERY));
+    public static final RegistryObject<Item> DRONE_SIGNAL = ITEMS.register("drone_signal", () ->
+            new SignalItem(BombType.DRONE));
+    public static final RegistryObject<MobEffect> STUN = EFFECTS.register("stun", StunEffect::new);
+    public static final RegistryObject<SoundEvent> DRONE_BUZZ = sound("drone_buzz");
+
+    public static final RegistryObject<CreativeModeTab> TAB = TABS.register("main", () -> CreativeModeTab.builder()
+            .title(Component.translatable("itemGroup.cataclysm"))
+            .icon(() -> new ItemStack(AIR_DEFENSE_ITEM.get()))
+            .displayItems((params, out) -> {
+                out.accept(AIR_DEFENSE_ITEM.get());
+                out.accept(ARTILLERY_SIGNAL.get());
+                out.accept(DRONE_SIGNAL.get());
+                out.accept(SHRAPNEL.get());
+                out.accept(IODINE.get());
+                out.accept(WATER.get());
+                out.accept(AID_EGG.get());
+                out.accept(MARAUDER_EGG.get());
+            }).build());
+
     private static void attributes(EntityAttributeCreationEvent event) {
         event.put(AID_WORKER.get(), AidWorker.attributes().build());
         event.put(MARAUDER.get(), Marauder.attributes().build());
-    }
-
-    private static void creativeTabs(BuildCreativeModeTabContentsEvent event) {
-        if (event.getTabKey() == CreativeModeTabs.FOOD_AND_DRINKS) {
-            event.accept(IODINE.get());
-            event.accept(WATER.get());
-        } else if (event.getTabKey() == CreativeModeTabs.SPAWN_EGGS) {
-            event.accept(AID_EGG.get());
-            event.accept(MARAUDER_EGG.get());
-        }
     }
 
     private static RegistryObject<SimpleParticleType> particle(String name) {
@@ -111,7 +136,7 @@ public class CataclysmMod {
         EFFECTS.register(bus);
         ITEMS.register(bus);
         bus.addListener(CataclysmMod::attributes);
-        bus.addListener(CataclysmMod::creativeTabs);
+        TABS.register(bus);
         bus.addListener(CataclysmConfig::onConfig);
         ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, CataclysmConfig.SPEC);
         Network.register();

@@ -39,9 +39,11 @@ public class AidWorker extends PathfinderMob {
     @Override
     protected void registerGoals() {
         goalSelector.addGoal(0, new FloatGoal(this));
-        goalSelector.addGoal(1, new PanicGoal(this, 1.3));
-        goalSelector.addGoal(2, new SleepAtHomeGoal(this));
+        goalSelector.addGoal(1, new AvoidEntityGoal<>(this, Marauder.class, 10f, 1.0, 1.25));
+        goalSelector.addGoal(2, new ShelterGoal(this));
+        goalSelector.addGoal(3, new PanicGoal(this, 1.3));
         goalSelector.addGoal(3, new OpenDoorGoal(this, true));
+        goalSelector.addGoal(4, new SleepAtHomeGoal(this));
         goalSelector.addGoal(4, new MoveTowardsRestrictionGoal(this, 0.8));
         goalSelector.addGoal(5, new LookAtPlayerGoal(this, Player.class, 8f));
         goalSelector.addGoal(6, new WaterAvoidingRandomStrollGoal(this, 0.7));

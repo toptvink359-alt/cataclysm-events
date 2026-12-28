@@ -38,6 +38,12 @@ public class CataclysmData extends SavedData {
         long lastHit;
     }
 
+    public static class Smoke {
+        final BlockPos pos;
+        int life = 200;
+        Smoke(BlockPos pos) { this.pos = pos; }
+    }
+
     public record Zone(BlockPos center, int radius) {
         boolean contains(BlockPos p) {
             long dx = p.getX() - center.getX(), dz = p.getZ() - center.getZ();
@@ -47,7 +53,7 @@ public class CataclysmData extends SavedData {
 
     // сохраняется
     Phase phase = Phase.IDLE;
-    BombType type = BombType.NORMAL;
+    BombType type = BombType.ARTILLERY;
     BlockPos target = BlockPos.ZERO;
     int timer, shellsLeft, nextEvent = -1, restoreTimer;
     boolean paused;
@@ -63,6 +69,8 @@ public class CataclysmData extends SavedData {
     final ArrayDeque<ExplosionManager.Job> blasts = new ArrayDeque<>();
     final ArrayDeque<BlockPos> repairs = new ArrayDeque<>();
     final ArrayDeque<FloatingBlocks.Scan> scans = new ArrayDeque<>();
+    final ArrayDeque<Smoke> smokes = new ArrayDeque<>();
+    final Set<BlockPos> batteries = new HashSet<>();
     final ArrayDeque<UUID> recentTargets = new ArrayDeque<>();
     long lastDistrict = Long.MIN_VALUE;
 
@@ -97,7 +105,22 @@ public class CataclysmData extends SavedData {
         }
     }
 
+    /** Защищено ли место от ударов: ручная зона или ПВО. */
     public boolean isProtected(BlockPos pos) {
+        return isZone(pos) || isDefendedByAir(pos);
+    }
+
+    public boolean isDefendedByAir(BlockPos pos) {
+        if (batteries.isEmpty() || !CataclysmConfig.AIR_DEFENSE.get()) return false;
+        long radius = CataclysmConfig.AIR_RADIUS.get();
+        for (BlockPos b : batteries) {
+            long dx = pos.getX() - b.getX(), dz = pos.getZ() - b.getZ();
+            if (dx * dx + dz * dz <= radius * radius) return true;
+        }
+        return false;
+    }
+
+    public boolean isZone(BlockPos pos) {
         for (Zone z : zones.values()) if (z.contains(pos)) return true;
         return false;
     }
@@ -113,6 +136,7 @@ public class CataclysmData extends SavedData {
         d.restoreTimer = tag.getInt("restoreTimer");
         d.paused = tag.getBoolean("paused");
         d.repeatsLeft = tag.getInt("repeats");
+        for (long packed : tag.getLongArray("batteries")) d.batteries.add(BlockPos.of(packed));
         if (tag.hasUUID("targetPlayer")) d.targetPlayer = tag.getUUID("targetPlayer");
         for (Tag t : tag.getList("districts", Tag.TAG_COMPOUND)) {
             CompoundTag c = (CompoundTag) t;
@@ -163,6 +187,7 @@ public class CataclysmData extends SavedData {
         tag.putInt("restoreTimer", restoreTimer);
         tag.putBoolean("paused", paused);
         tag.putInt("repeats", repeatsLeft);
+        tag.putLongArray("batteries", batteries.stream().mapToLong(BlockPos::asLong).toArray());
         if (targetPlayer != null) tag.putUUID("targetPlayer", targetPlayer);
         ListTag districtList = new ListTag();
         districts.forEach((key, district) -> {

@@ -97,5 +97,14 @@
         "stream": true
       }
     ]
+  },
+  "drone_buzz": {
+    "subtitle": "cataclysm.sound.drone_buzz",
+    "sounds": [
+      {
+        "name": "cataclysm:drone_buzz",
+        "stream": false
+      }
+    ]
   }
 }

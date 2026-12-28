@@ -23,7 +23,7 @@ public final class EnvironmentalEffectsManager {
         CataclysmData.Gas g = new CataclysmData.Gas();
         g.center = center;
         g.radius = 9;
-        g.life = 20 * 90;
+        g.life = 20 * CataclysmConfig.CLOUD_SECONDS.get();
         for (int i = 0; i < 120; i++) {
             int x = center.getX() + level.random.nextInt(17) - 8;
             int z = center.getZ() + level.random.nextInt(17) - 8;
@@ -60,14 +60,14 @@ public final class EnvironmentalEffectsManager {
             if (!level.hasChunkAt(g.center)) continue;
             g.age += 10;
             d.setDirty();
-            if (g.age >= g.life) {
+            if (g.age >= g.life || !CataclysmConfig.CLOUDS.get()) {
                 g.polluted.forEach((pos, old) -> {
                     if (level.getBlockState(pos).is(Blocks.PODZOL)) level.setBlock(pos, old, Block.UPDATE_CLIENTS);
                 });
                 it.remove();
                 continue;
             }
-            double strength = Math.min(1.0, 2.0 * (g.life - g.age) / g.life);
+            double strength = Math.min(1.0, (g.life - g.age) / (20.0 * CataclysmConfig.CLOUD_FADE.get()));
             double r = g.radius * strength;
             Vec3 c = Vec3.atCenterOf(g.center);
             ExplosionManager.send(level, CataclysmMod.GAS.get(), c.add(0, 1.5, 0), (int) (40 * strength) + 4, r * 0.5, 0.01);

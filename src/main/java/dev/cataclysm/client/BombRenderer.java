@@ -49,7 +49,7 @@ public class BombRenderer extends EntityRenderer<BombEntity> {
         super.render(e, yaw, partial, pose, buffers, light);
     }
 
-    private static void box(PoseStack pose, VertexConsumer out, float x1, float y1, float z1,
+    static void box(PoseStack pose, VertexConsumer out, float x1, float y1, float z1,
                             float x2, float y2, float z2, int color, int light) {
         quad(pose, out, color, light, 0, -1, 0, x1, y1, z1, x2, y1, z1, x2, y1, z2, x1, y1, z2);
         quad(pose, out, color, light, 0, 1, 0, x1, y2, z2, x2, y2, z2, x2, y2, z1, x1, y2, z1);

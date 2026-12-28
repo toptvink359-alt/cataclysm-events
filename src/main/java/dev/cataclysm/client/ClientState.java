@@ -13,7 +13,7 @@ import net.minecraft.util.RandomSource;
 public final class ClientState {
     static final int IDLE = 0, WARNING = 1, ACTIVE = 2;
     static int phase, seconds, x, z, radiation;
-    static BombType type = BombType.NORMAL;
+    static BombType type = BombType.ARTILLERY;
     static boolean overlay = true;
     static float shake, thirst = -1;
     static int flashTicks, clearTicks;

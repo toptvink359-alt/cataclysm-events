@@ -37,9 +37,20 @@ public final class BombardmentManager {
 
     /** @param forced тип события или null для случайного */
     public static boolean start(ServerLevel level, CataclysmData d, BombType forced) {
+        return begin(level, d, forced, null);
+    }
+
+    /** Удар по указанной точке (сигнальная ракетница). Защищённые ПВО места не принимаются. */
+    public static boolean startAt(ServerLevel level, CataclysmData d, BombType type, BlockPos at) {
+        if (d.isProtected(at) || !level.isPositionEntityTicking(at)) return false;
+        return begin(level, d, type, at);
+    }
+
+    private static boolean begin(ServerLevel level, CataclysmData d, BombType forced, BlockPos fixed) {
         if (d.phase != CataclysmData.Phase.IDLE || level.players().isEmpty()) return false;
         BombType type = forced != null ? forced : pick(level.random);
-        BlockPos target = chooseTarget(level, d);
+        if (fixed != null) d.targetPlayer = null;
+        BlockPos target = fixed != null ? fixed : chooseTarget(level, d);
         if (type == null || target == null) return false;
         d.type = type;
         d.target = target;
@@ -134,8 +145,7 @@ public final class BombardmentManager {
         d.setDirty();
         if (--d.timer <= 0) {
             d.phase = CataclysmData.Phase.ACTIVE;
-            d.shellsLeft = CataclysmConfig.SHELLS.get();
-            if (d.type == BombType.HEAVY) d.shellsLeft = Math.max(1, d.shellsLeft / 3);
+            d.shellsLeft = shells(d.type);
             d.timer = 0;
             Network.warning(level, d, false);
         } else if (d.timer % 20 == 0) {
@@ -149,13 +159,14 @@ public final class BombardmentManager {
             if (--d.timer <= 0) {
                 launch(level, d);
                 d.shellsLeft--;
-                d.timer = 8 + level.random.nextInt(d.type == BombType.HEAVY ? 50 : 24);
+                d.timer = d.type == BombType.DRONE || d.type == BombType.GAS ? 40 + level.random.nextInt(40)
+                        : 8 + level.random.nextInt(d.type == BombType.HEAVY ? 50 : 24);
                 if (d.shellsLeft == 0) d.timer = 100;
             }
         } else if (--d.timer <= 0) {
             if (d.repeatsLeft > 0) {
                 d.repeatsLeft--;
-                d.shellsLeft = Math.max(1, CataclysmConfig.SHELLS.get() / (d.type == BombType.HEAVY ? 3 : 1));
+                d.shellsLeft = shells(d.type);
                 d.timer = CataclysmConfig.REPEAT_PAUSE.get() * 20;
                 broadcast(level, Component.translatable("cataclysm.repeat", d.target.getX(), d.target.getZ())
                         .withStyle(d.type.format));
@@ -165,10 +176,63 @@ public final class BombardmentManager {
         }
     }
 
+    private static int shells(BombType type) {
+        return switch (type) {
+            case HEAVY -> Math.max(1, CataclysmConfig.SHELLS.get() / 3);
+            case GAS -> CataclysmConfig.NUCLEAR_SHELLS.get();
+            case DRONE -> CataclysmConfig.DRONE_COUNT.get();
+            default -> CataclysmConfig.SHELLS.get();
+        };
+    }
+
+    private static void launchDrone(ServerLevel level, CataclysmData d) {
+        ServerPlayer victim = d.targetPlayer == null ? null : level.getServer().getPlayerList().getPlayer(d.targetPlayer);
+        if (victim == null) { // ближайший к цели игрок в выживании
+            double best = 96 * 96;
+            for (ServerPlayer p : level.players()) {
+                double dist = p.blockPosition().distSqr(d.target);
+                if (!p.isCreative() && !p.isSpectator() && dist < best) {
+                    best = dist;
+                    victim = p;
+                }
+            }
+        }
+        if (victim != null && (victim.level() != level || victim.isCreative() || victim.isSpectator()
+                || d.isProtected(victim.blockPosition()))) victim = null;
+        Vec3 point = victim != null ? victim.position() : Vec3.atCenterOf(d.target);
+        for (int attempt = 0; attempt < 8; attempt++) {
+            double angle = level.random.nextDouble() * Math.PI * 2, far = attempt < 4 ? 40 : 16;
+            Vec3 from = point.add(Math.cos(angle) * far, 22, Math.sin(angle) * far);
+            if (!level.isPositionEntityTicking(BlockPos.containing(from))) continue;
+            level.addFreshEntity(new DroneEntity(level, from, victim, point));
+            return;
+        }
+    }
+
+    /** Навесная траектория: снаряд летит сбоку по дуге. Гравитация как в BombEntity. */
+    private static void launchArtillery(ServerLevel level, Vec3 aim) {
+        int ticks = CataclysmConfig.ARTILLERY_FLIGHT.get();
+        for (int attempt = 0; attempt < 8; attempt++) {
+            double angle = level.random.nextDouble() * Math.PI * 2, far = attempt < 4 ? 50 : 20;
+            Vec3 from = aim.add(Math.cos(angle) * far, 6, Math.sin(angle) * far);
+            if (!level.isPositionEntityTicking(BlockPos.containing(from))) continue;
+            Vec3 velocity = new Vec3((aim.x - from.x) / ticks,
+                    (aim.y - from.y + BombEntity.ARTILLERY_GRAVITY * ticks * (ticks + 1) / 2) / ticks,
+                    (aim.z - from.z) / ticks);
+            level.addFreshEntity(new BombEntity(level, BombType.ARTILLERY, false, from, velocity));
+            return;
+        }
+    }
+
     private static void launch(ServerLevel level, CataclysmData d) {
         RandomSource r = level.random;
+        if (!ShrapnelManager.roomForTemporary(level)) return;
+        if (d.type == BombType.DRONE) {
+            launchDrone(level, d);
+            return;
+        }
         double speed = switch (d.type) {
-            case NORMAL -> CataclysmConfig.SPEED_NORMAL.get();
+            case ARTILLERY, DRONE -> 1.0; // своя траектория
             case CLUSTER -> CataclysmConfig.SPEED_CLUSTER.get();
             case GAS -> CataclysmConfig.SPEED_GAS.get();
             case HEAVY -> CataclysmConfig.SPEED_HEAVY.get();
@@ -196,8 +260,12 @@ public final class BombardmentManager {
         }
         if (!level.isPositionEntityTicking(BlockPos.containing(x, d.target.getY(), z))) return;
         if (aim == null) aim = new Vec3(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING, (int) Math.floor(x), (int) Math.floor(z)), z);
-        Vec3 from = aim.add(r.nextInt(21) - 10, 90, r.nextInt(21) - 10);
-        level.addFreshEntity(new BombEntity(level, d.type, false, from, aim.subtract(from).normalize().scale(speed)));
+        if (d.type == BombType.ARTILLERY) {
+            launchArtillery(level, aim);
+        } else {
+            Vec3 from = aim.add(r.nextInt(21) - 10, 90, r.nextInt(21) - 10);
+            level.addFreshEntity(new BombEntity(level, d.type, false, from, aim.subtract(from).normalize().scale(speed)));
+        }
         level.playSound(null, aim.x, aim.y + 12, aim.z, CataclysmMod.WHISTLE.get(), net.minecraft.sounds.SoundSource.WEATHER,
                 (float) (6 * CataclysmConfig.VOLUME.get()), 0.85f + r.nextFloat() * 0.3f);
     }

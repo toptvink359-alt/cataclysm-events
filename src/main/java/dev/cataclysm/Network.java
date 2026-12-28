@@ -17,7 +17,7 @@ import java.util.Map;
 import java.util.Optional;
 
 public final class Network {
-    private static final String VERSION = "2";
+    private static final String VERSION = "3";
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(CataclysmMod.ID, "main"), () -> VERSION, VERSION::equals, VERSION::equals);
 
@@ -82,7 +82,7 @@ public final class Network {
     }
 
     private static Map<String, String> read(FriendlyByteBuf buf) {
-        int n = Math.min(buf.readVarInt(), 128);
+        int n = Math.min(buf.readVarInt(), 256);
         Map<String, String> map = new LinkedHashMap<>();
         for (int i = 0; i < n; i++) map.put(buf.readUtf(64), buf.readUtf(2048));
         return map;
