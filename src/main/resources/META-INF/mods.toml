@@ -4,7 +4,7 @@ license="All Rights Reserved"
 
 [[mods]]
 modId="cataclysm"
-version="3.0.0"
+version="3.3.0"
 displayName="Cataclysm Events"
 description='''Случайные бомбардировки, воздушные тревоги и восстановление мира.'''
 

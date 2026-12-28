@@ -1,22 +1,23 @@
 {
   "type": "minecraft:crafting_shaped",
+  "category": "redstone",
   "pattern": [
-    "IFI",
-    "RDR",
-    "III"
+    "DDD",
+    "IBI",
+    "OBO"
   ],
   "key": {
-    "I": {
-      "item": "minecraft:iron_ingot"
-    },
-    "F": {
-      "item": "minecraft:firework_rocket"
-    },
-    "R": {
-      "item": "minecraft:redstone"
-    },
     "D": {
-      "item": "minecraft:dispenser"
+      "item": "minecraft:diamond_block"
+    },
+    "I": {
+      "item": "minecraft:iron_block"
+    },
+    "B": {
+      "item": "minecraft:blaze_rod"
+    },
+    "O": {
+      "item": "minecraft:obsidian"
     }
   },
   "result": {

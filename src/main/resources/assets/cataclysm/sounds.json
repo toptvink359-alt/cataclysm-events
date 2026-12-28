@@ -35,15 +35,6 @@
       }
     ]
   },
-  "gas_hiss": {
-    "subtitle": "cataclysm.sound.gas_hiss",
-    "sounds": [
-      {
-        "name": "cataclysm:gas_hiss",
-        "stream": false
-      }
-    ]
-  },
   "repair_chime": {
     "subtitle": "cataclysm.sound.repair_chime",
     "sounds": [
