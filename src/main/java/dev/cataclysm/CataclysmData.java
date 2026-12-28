@@ -74,6 +74,18 @@ public class CataclysmData extends SavedData {
     final ArrayDeque<UUID> recentTargets = new ArrayDeque<>();
     long lastDistrict = Long.MIN_VALUE;
 
+    // итоги последней бомбардировки (сохраняются)
+    final Set<UUID> casualties = new HashSet<>();
+    int eventDestroyed, reportTimer;
+
+    /** Пострадавшим считается человек (игрок, NPC, житель); каждый только один раз. */
+    void casualty(net.minecraft.world.entity.LivingEntity e) {
+        if (e instanceof net.minecraft.world.entity.player.Player || e instanceof AidWorker || e instanceof Marauder
+                || e instanceof Builder || e instanceof net.minecraft.world.entity.npc.AbstractVillager) {
+            if (casualties.add(e.getUUID())) setDirty();
+        }
+    }
+
     static long districtKey(BlockPos pos) {
         int size = CataclysmConfig.DISTRICT_SIZE.get();
         return net.minecraft.world.level.ChunkPos.asLong(Math.floorDiv(pos.getX(), size), Math.floorDiv(pos.getZ(), size));
@@ -136,6 +148,9 @@ public class CataclysmData extends SavedData {
         d.restoreTimer = tag.getInt("restoreTimer");
         d.paused = tag.getBoolean("paused");
         d.repeatsLeft = tag.getInt("repeats");
+        d.eventDestroyed = tag.getInt("eventDestroyed");
+        d.reportTimer = tag.getInt("reportTimer");
+        for (Tag t : tag.getList("casualties", Tag.TAG_INT_ARRAY)) d.casualties.add(NbtUtils.loadUUID(t));
         for (long packed : tag.getLongArray("batteries")) d.batteries.add(BlockPos.of(packed));
         if (tag.hasUUID("targetPlayer")) d.targetPlayer = tag.getUUID("targetPlayer");
         for (Tag t : tag.getList("districts", Tag.TAG_COMPOUND)) {
@@ -187,6 +202,11 @@ public class CataclysmData extends SavedData {
         tag.putInt("restoreTimer", restoreTimer);
         tag.putBoolean("paused", paused);
         tag.putInt("repeats", repeatsLeft);
+        tag.putInt("eventDestroyed", eventDestroyed);
+        tag.putInt("reportTimer", reportTimer);
+        ListTag hurt = new ListTag();
+        casualties.forEach(id -> hurt.add(NbtUtils.createUUID(id)));
+        tag.put("casualties", hurt);
         tag.putLongArray("batteries", batteries.stream().mapToLong(BlockPos::asLong).toArray());
         if (targetPlayer != null) tag.putUUID("targetPlayer", targetPlayer);
         ListTag districtList = new ListTag();

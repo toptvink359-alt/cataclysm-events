@@ -21,6 +21,8 @@ public final class ClientSetup {
     public static void renderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(CataclysmMod.BOMB.get(), BombRenderer::new);
         event.registerEntityRenderer(CataclysmMod.DRONE.get(), DroneRenderer::new);
+        event.registerEntityRenderer(CataclysmMod.SUPPLY_TRUCK.get(), TruckRenderer::new);
+        event.registerEntityRenderer(CataclysmMod.BUILDER.get(), BuilderRenderer::new);
         event.registerEntityRenderer(CataclysmMod.AID_WORKER.get(),
                 c -> new NpcRenderer<>(c, "aid", dev.cataclysm.AidWorker::variant));
         event.registerEntityRenderer(CataclysmMod.MARAUDER.get(),
@@ -31,7 +33,6 @@ public final class ClientSetup {
     public static void particles(RegisterParticleProvidersEvent event) {
         event.registerSpriteSet(CataclysmMod.SMOKE.get(), s -> CloudParticle.provider(s, CloudParticle.Kind.SMOKE));
         event.registerSpriteSet(CataclysmMod.FLASH.get(), s -> CloudParticle.provider(s, CloudParticle.Kind.FLASH));
-        event.registerSpriteSet(CataclysmMod.GAS.get(), s -> CloudParticle.provider(s, CloudParticle.Kind.GAS));
         event.registerSpriteSet(CataclysmMod.REPAIR.get(), s -> CloudParticle.provider(s, CloudParticle.Kind.REPAIR));
     }
 
@@ -48,6 +49,9 @@ public final class ClientSetup {
             gui.rightHeight += 10;
         });
         event.registerAboveAll("air_raid", (gui, g, partial, w, h) -> draw(g, w, h));
+        event.registerAboveAll("news", (gui, g, partial, w, h) -> {
+            if (!Minecraft.getInstance().options.hideGui) NewsPanel.draw(g, partial, w, h);
+        });
     }
 
     private static void draw(GuiGraphics g, int w, int h) {
@@ -58,33 +62,33 @@ public final class ClientSetup {
         if (ClientState.radiation > 0) {
             g.drawString(font, Component.translatable("cataclysm.radiation.hud", ClientState.radiation), 6, h / 2, 0x80FF40);
         }
-        if (!ClientState.overlay) return;
+        if (!ClientState.overlay || Minecraft.getInstance().options.hideGui) return;
         if (ClientState.phase == ClientState.IDLE) {
-            if (ClientState.clearTicks > 0) {
-                g.drawCenteredString(font, Component.translatable("cataclysm.all_clear"), w / 2, 24, 0x55FFFF);
-            }
+            // отбой: плавно гаснет в последнюю секунду
+            line(g, font, w, Component.translatable("cataclysm.all_clear"), 0x55FFFF, ClientState.clearTicks / 20f);
             return;
         }
-        boolean blink = System.currentTimeMillis() / 500 % 2 == 0;
-        int edge = blink ? 0x70FF0000 : 0x30FF0000;
-        if (ClientState.phase == ClientState.WARNING) {
-            g.fill(0, 0, w, 4, edge);
-            g.fill(0, h - 4, w, h, edge);
-            g.fill(0, 4, 4, h - 4, edge);
-            g.fill(w - 4, 4, w, h - 4, edge);
-        }
-        g.fill(0, 18, w, 72, 0x90200000);
+        float fade = ClientState.alarmAge / 10f;
+        Component state = ClientState.phase == ClientState.WARNING
+                ? Component.translatable("cataclysm.screen.countdown", ClientState.seconds)
+                : Component.translatable("cataclysm.screen.active");
+        line(g, font, w, Component.translatable("cataclysm.screen.title").append(" • ")
+                .append(Component.translatable("cataclysm.screen." + ClientState.type.id())).append(" • ").append(state),
+                0xFFD070, fade);
+    }
+
+    /** Одна компактная строка у верхнего края, при узком экране уменьшается по ширине. */
+    private static void line(GuiGraphics g, Font font, int w, Component text, int color, float fade) {
+        int alpha = (int) (255 * Math.max(0, Math.min(1, fade)));
+        if (alpha < 8) return;
+        int width = font.width(text);
+        float scale = Math.min(0.85f, (w - 16f) / Math.max(1, width));
         g.pose().pushPose();
-        g.pose().translate(w / 2f, 24, 0);
-        g.pose().scale(2, 2, 1);
-        g.drawCenteredString(font, Component.translatable("cataclysm.screen.title"), 0, 0, blink ? 0xFF3030 : 0xFFFFFF);
+        g.pose().translate(w / 2f, 3, 0);
+        g.pose().scale(scale, scale, 1);
+        g.fill(-width / 2 - 4, -2, width / 2 + 4, 10, (alpha / 2) << 24);
+        g.drawString(font, text, -width / 2, 0, alpha << 24 | color);
         g.pose().popPose();
-        g.drawCenteredString(font, Component.translatable("cataclysm.screen." + ClientState.type.id()), w / 2, 46,
-                ClientState.type.color);
-        Component line = ClientState.phase == ClientState.WARNING
-                ? Component.translatable("cataclysm.screen.countdown", ClientState.seconds, ClientState.x, ClientState.z)
-                : Component.translatable("cataclysm.screen.active", ClientState.x, ClientState.z);
-        g.drawCenteredString(font, line, w / 2, 58, 0xFFFFFF);
     }
 
     @Mod.EventBusSubscriber(modid = CataclysmMod.ID, value = Dist.CLIENT)

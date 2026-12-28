@@ -15,25 +15,17 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.*;
 
-/** Газовые облака, временное загрязнение земли и затухающий огонь. */
+/** Зоны радиации и затухающий огонь. Земля из старых сохранений восстанавливается по окончании зоны. */
 public final class EnvironmentalEffectsManager {
     private static final int MAX_FIRES = 400;
 
-    static void addGas(ServerLevel level, CataclysmData d, BlockPos center) {
+    /** Невидимая зона радиации после ядерного удара, отмеченная пеплом. */
+    static void addFallout(ServerLevel level, CataclysmData d, BlockPos center) {
         CataclysmData.Gas g = new CataclysmData.Gas();
         g.center = center;
         g.radius = 9;
-        g.life = 20 * CataclysmConfig.CLOUD_SECONDS.get();
-        for (int i = 0; i < 120; i++) {
-            int x = center.getX() + level.random.nextInt(17) - 8;
-            int z = center.getZ() + level.random.nextInt(17) - 8;
-            BlockPos pos = new BlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1, z);
-            BlockState s = level.getBlockState(pos);
-            if (s.is(Blocks.GRASS_BLOCK) && !d.isProtected(pos) && CataclysmConfig.DESTROY.get()) {
-                g.polluted.put(pos, s);
-                level.setBlock(pos, Blocks.PODZOL.defaultBlockState(), Block.UPDATE_CLIENTS);
-            }
-        }
+        g.life = (int) (20 * CataclysmConfig.CLOUD_SECONDS.get()
+                * AttackTuning.of(BombType.NUCLEAR, AttackTuning.Tune.EFFECTS));
         d.gas.add(g);
         d.setDirty();
     }
@@ -70,16 +62,18 @@ public final class EnvironmentalEffectsManager {
             double strength = Math.min(1.0, (g.life - g.age) / (20.0 * CataclysmConfig.CLOUD_FADE.get()));
             double r = g.radius * strength;
             Vec3 c = Vec3.atCenterOf(g.center);
-            ExplosionManager.send(level, CataclysmMod.GAS.get(), c.add(0, 1.5, 0), (int) (40 * strength) + 4, r * 0.5, 0.01);
+            ExplosionManager.send(level, net.minecraft.core.particles.ParticleTypes.WHITE_ASH, c.add(0, 1.5, 0), (int) (30 * strength) + 4, r * 0.5, 0.01);
             if (!CataclysmConfig.HURT.get()) continue;
             for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(g.center).inflate(r, 4, r))) {
                 if (e.position().distanceTo(c) > r + 1 || d.isProtected(e.blockPosition())) continue;
                 if (e instanceof net.minecraft.server.level.ServerPlayer p && CataclysmConfig.RADIATION.get()) {
+                    if (!p.isCreative() && !p.isSpectator()) d.casualty(p);
                     SurvivalManager.expose(p); // игроки накапливают дозу постепенно
                     continue;
                 }
                 e.addEffect(new MobEffectInstance(CataclysmMod.CONTAMINATION.get(), 100));
                 e.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 60));
+                d.casualty(e);
             }
         }
     }

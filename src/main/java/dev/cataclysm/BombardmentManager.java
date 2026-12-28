@@ -60,12 +60,15 @@ public final class BombardmentManager {
         district.hits++;
         district.lastHit = level.getGameTime();
         d.lastDistrict = key;
+        if (d.reportTimer > 0) report(level, d); // итоги прошлого удара до сброса счётчиков
+        d.casualties.clear();
+        d.eventDestroyed = 0;
         d.phase = CataclysmData.Phase.WARNING;
         d.timer = CataclysmConfig.WARNING_SECONDS.get() * 20;
         if (type == BombType.HEAVY) d.timer += 200;
         d.repairs.clear();
         d.setDirty();
-        broadcast(level, Component.translatable("cataclysm.warn." + type.id(), target.getX(), target.getZ())
+        broadcast(level, Component.translatable("cataclysm.warn." + type.id())
                 .withStyle(type.format));
         Network.warning(level, d, true);
         return true;
@@ -159,7 +162,7 @@ public final class BombardmentManager {
             if (--d.timer <= 0) {
                 launch(level, d);
                 d.shellsLeft--;
-                d.timer = d.type == BombType.DRONE || d.type == BombType.GAS ? 40 + level.random.nextInt(40)
+                d.timer = d.type == BombType.DRONE || d.type == BombType.NUCLEAR ? 40 + level.random.nextInt(40)
                         : 8 + level.random.nextInt(d.type == BombType.HEAVY ? 50 : 24);
                 if (d.shellsLeft == 0) d.timer = 100;
             }
@@ -168,7 +171,7 @@ public final class BombardmentManager {
                 d.repeatsLeft--;
                 d.shellsLeft = shells(d.type);
                 d.timer = CataclysmConfig.REPEAT_PAUSE.get() * 20;
-                broadcast(level, Component.translatable("cataclysm.repeat", d.target.getX(), d.target.getZ())
+                broadcast(level, Component.translatable("cataclysm.repeat")
                         .withStyle(d.type.format));
                 return;
             }
@@ -177,12 +180,13 @@ public final class BombardmentManager {
     }
 
     private static int shells(BombType type) {
-        return switch (type) {
+        int base = switch (type) {
             case HEAVY -> Math.max(1, CataclysmConfig.SHELLS.get() / 3);
-            case GAS -> CataclysmConfig.NUCLEAR_SHELLS.get();
+            case NUCLEAR -> CataclysmConfig.NUCLEAR_SHELLS.get();
             case DRONE -> CataclysmConfig.DRONE_COUNT.get();
             default -> CataclysmConfig.SHELLS.get();
         };
+        return Math.max(1, (int) Math.round(base * AttackTuning.of(type, AttackTuning.Tune.INTENSITY)));
     }
 
     private static void launchDrone(ServerLevel level, CataclysmData d) {
@@ -234,7 +238,7 @@ public final class BombardmentManager {
         double speed = switch (d.type) {
             case ARTILLERY, DRONE -> 1.0; // своя траектория
             case CLUSTER -> CataclysmConfig.SPEED_CLUSTER.get();
-            case GAS -> CataclysmConfig.SPEED_GAS.get();
+            case NUCLEAR -> CataclysmConfig.SPEED_GAS.get();
             case HEAVY -> CataclysmConfig.SPEED_HEAVY.get();
             case PHOSPHORUS -> CataclysmConfig.SPEED_PHOSPHORUS.get();
         };
@@ -267,7 +271,7 @@ public final class BombardmentManager {
             level.addFreshEntity(new BombEntity(level, d.type, false, from, aim.subtract(from).normalize().scale(speed)));
         }
         level.playSound(null, aim.x, aim.y + 12, aim.z, CataclysmMod.WHISTLE.get(), net.minecraft.sounds.SoundSource.WEATHER,
-                (float) (6 * CataclysmConfig.VOLUME.get()), 0.85f + r.nextFloat() * 0.3f);
+                (float) (6 * CataclysmConfig.VOLUME.get() * AttackTuning.of(d.type, AttackTuning.Tune.SOUND)), 0.85f + r.nextFloat() * 0.3f);
     }
 
     public static void finish(ServerLevel level, CataclysmData d) {
@@ -277,6 +281,7 @@ public final class BombardmentManager {
         d.targetPlayer = null;
         d.timer = 0;
         d.restoreTimer = 0;
+        d.reportTimer = 200; // дроны и очередь разрушений ещё могут работать
         schedule(level, d);
         d.setDirty();
         broadcast(level, Component.translatable("cataclysm.all_clear").withStyle(net.minecraft.ChatFormatting.AQUA));
@@ -284,7 +289,22 @@ public final class BombardmentManager {
     }
 
     static void broadcast(ServerLevel level, Component message) {
-        level.getServer().getPlayerList().broadcastSystemMessage(message, false);
+        News.all(level, message);
+    }
+
+    public static void tickReport(ServerLevel level, CataclysmData d) {
+        if (d.reportTimer > 0) {
+            d.setDirty();
+            if (--d.reportTimer == 0) report(level, d);
+        }
+    }
+
+    private static void report(ServerLevel level, CataclysmData d) {
+        d.reportTimer = 0;
+        if (d.eventDestroyed > 0) News.all(level, Component.translatable("cataclysm.news.damage"));
+        if (CataclysmConfig.NEWS_STATS.get()) {
+            News.all(level, Component.translatable("cataclysm.news.casualties", d.casualties.size()));
+        }
     }
 
     private BombardmentManager() {}

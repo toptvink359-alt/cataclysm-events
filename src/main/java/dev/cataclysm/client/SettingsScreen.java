@@ -17,8 +17,8 @@ import java.util.Map;
 /** Меню настроек. Значения приходят с сервера и отправляются обратно на сервер. */
 public class SettingsScreen extends Screen {
     private final Map<String, String> values;
-    private static final int PAGES = 18;
-    private int page, part;
+    private static final int PAGES = 28;
+    private int page, part, firstTab;
     private final List<Label> labels = new ArrayList<>();
 
     private record Label(Component text, int x, int y) {}
@@ -31,14 +31,24 @@ public class SettingsScreen extends Screen {
     @Override
     protected void init() {
         labels.clear();
-        int step = Math.min(16, (height - 26) / PAGES);
-        for (int i = 0; i < PAGES; i++) {
+        // вкладки не помещаются на одном экране: показываются порциями со стрелками
+        int step = 15, visible = Math.max(1, (height - 52) / step);
+        firstTab = Math.max(0, Math.min(firstTab, PAGES - visible));
+        addRenderableWidget(Button.builder(Component.literal("▲"), b -> {
+            firstTab -= visible;
+            rebuildWidgets();
+        }).bounds(6, height - 24, 54, 20).build()).active = firstTab > 0;
+        addRenderableWidget(Button.builder(Component.literal("▼"), b -> {
+            firstTab += visible;
+            rebuildWidgets();
+        }).bounds(64, height - 24, 54, 20).build()).active = firstTab + visible < PAGES;
+        for (int i = firstTab; i < Math.min(PAGES, firstTab + visible); i++) {
             int target = i;
             Button tab = addRenderableWidget(Button.builder(Component.translatable("cataclysm.gui.page" + i), b -> {
                 page = target;
                 part = 0;
                 rebuildWidgets();
-            }).bounds(6, 22 + i * step, 112, step - 1).build());
+            }).bounds(6, 22 + (i - firstTab) * step, 112, step - 1).build());
             tab.active = i != page;
         }
 

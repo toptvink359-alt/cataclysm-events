@@ -27,6 +27,9 @@ public class ServerEvents {
         FloatingBlocks.tick(level, d);
         NpcSpawner.tick(level, d);
         ShrapnelManager.tick(level, d);
+        ConstructionCrews.tick(level, d);
+        SupplyTruckManager.tick(level, d);
+        BombardmentManager.tickReport(level, d);
     }
 
     // Всё, что игрок поставил или сломал сам, больше не восстанавливается.
@@ -46,7 +49,10 @@ public class ServerEvents {
 
     @SubscribeEvent
     public void onJoin(PlayerEvent.PlayerLoggedInEvent event) {
-        if (event.getEntity() instanceof ServerPlayer player) Network.warningTo(player);
+        if (event.getEntity() instanceof ServerPlayer player) {
+            Network.warningTo(player);
+            SupplyTruckManager.tell(player);
+        }
     }
 
     @SubscribeEvent
@@ -72,5 +78,39 @@ public class ServerEvents {
     @SubscribeEvent
     public void onCommands(RegisterCommandsEvent event) {
         CataclysmCommands.register(event.getDispatcher());
+        Factions.register(event.getDispatcher());
     }
+
+    /** Мародёры не ранят своих. */
+    @SubscribeEvent
+    public void onAttack(net.minecraftforge.event.entity.living.LivingAttackEvent event) {
+        if (event.getSource().getEntity() instanceof Marauder && event.getEntity() instanceof ServerPlayer p
+                && Factions.of(p) == Factions.Side.MARAUDERS) event.setCanceled(true);
+    }
+
+    /**
+     * Кипячение на костре. Приготовление, дым, сохранение и выпадение при разрушении
+     * выполняет сам костёр; мод задаёт только время из настроек.
+     */
+    @SubscribeEvent
+    public void onCampfire(net.minecraftforge.event.entity.player.PlayerInteractEvent.RightClickBlock event) {
+        var stack = event.getItemStack();
+        if (!stack.is(CataclysmMod.DIRTY_WATER.get())) return;
+        var level = event.getLevel();
+        var state = level.getBlockState(event.getPos());
+        if (!(level.getBlockEntity(event.getPos())
+                instanceof net.minecraft.world.level.block.entity.CampfireBlockEntity campfire)) return;
+        event.setCanceled(true);
+        event.setCancellationResult(net.minecraft.world.InteractionResult.SUCCESS);
+        if (!(level instanceof ServerLevel) || !(event.getEntity() instanceof ServerPlayer player)) return;
+        boolean soul = state.is(net.minecraft.world.level.block.Blocks.SOUL_CAMPFIRE);
+        if (!CataclysmConfig.BOILING.get() || (soul && !CataclysmConfig.BOIL_SOUL.get())
+                || !state.getValue(net.minecraft.world.level.block.CampfireBlock.LIT)) {
+            player.displayClientMessage(net.minecraft.network.chat.Component.translatable("cataclysm.water.no_boil"), true);
+            return;
+        }
+        var placed = player.getAbilities().instabuild ? stack.copy() : stack;
+        boolean ok = campfire.placeFood(player, placed, CataclysmConfig.BOIL_SECONDS.get() * 20);
+        player.displayClientMessage(net.minecraft.network.chat.Component.translatable(
+                ok ? "cataclysm.water.boiling" : "cataclysm.water.full"), true);    }
 }

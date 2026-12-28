@@ -44,7 +44,6 @@ public class CataclysmMod {
 
     public static final RegistryObject<SimpleParticleType> SMOKE = particle("smoke_trail");
     public static final RegistryObject<SimpleParticleType> FLASH = particle("blast_flash");
-    public static final RegistryObject<SimpleParticleType> GAS = particle("gas_cloud");
     public static final RegistryObject<SimpleParticleType> REPAIR = particle("repair_spark");
 
     public static final RegistryObject<SoundEvent> ALARM_START = sound("alarm_start");
@@ -55,7 +54,6 @@ public class CataclysmMod {
     public static final RegistryObject<SoundEvent> BLAST = sound("blast");
     public static final RegistryObject<SoundEvent> HEAVY_BLAST = sound("heavy_blast");
     public static final RegistryObject<SoundEvent> POP = sound("cluster_pop");
-    public static final RegistryObject<SoundEvent> HISS = sound("gas_hiss");
     public static final RegistryObject<SoundEvent> CHIME = sound("repair_chime");
     public static final RegistryObject<SoundEvent> ALL_CLEAR = sound("all_clear");
 
@@ -74,8 +72,8 @@ public class CataclysmMod {
             EntityType.Builder.<Marauder>of(Marauder::new, MobCategory.MONSTER)
                     .sized(0.6f, 1.95f).clientTrackingRange(10).build("marauder"));
 
-    public static final RegistryObject<Item> IODINE = ITEMS.register("iodine", () -> new SurvivalItem(true));
-    public static final RegistryObject<Item> WATER = ITEMS.register("water_bottle", () -> new SurvivalItem(false));
+    public static final RegistryObject<Item> IODINE = ITEMS.register("iodine", () -> new SurvivalItem(SurvivalItem.Kind.IODINE));
+    public static final RegistryObject<Item> WATER = ITEMS.register("water_bottle", () -> new SurvivalItem(SurvivalItem.Kind.WATER));
     public static final RegistryObject<Item> AID_EGG = ITEMS.register("aid_worker_spawn_egg", () ->
             new ForgeSpawnEggItem(AID_WORKER, 0xF0F0F0, 0xD02020, new Item.Properties()));
     public static final RegistryObject<Item> MARAUDER_EGG = ITEMS.register("marauder_spawn_egg", () ->
@@ -100,6 +98,17 @@ public class CataclysmMod {
     public static final RegistryObject<MobEffect> STUN = EFFECTS.register("stun", StunEffect::new);
     public static final RegistryObject<SoundEvent> DRONE_BUZZ = sound("drone_buzz");
 
+    public static final RegistryObject<Item> DIRTY_WATER = ITEMS.register("dirty_water_bottle", () ->
+            new SurvivalItem(SurvivalItem.Kind.DIRTY));
+    public static final RegistryObject<Item> FLASK = ITEMS.register("empty_flask", FlaskItem::new);
+    public static final RegistryObject<MobEffect> BLEEDING = EFFECTS.register("bleeding", BleedingEffect::new);
+    public static final RegistryObject<EntityType<Builder>> BUILDER = ENTITIES.register("builder", () ->
+            EntityType.Builder.<Builder>of(Builder::new, MobCategory.MISC)
+                    .sized(0.6f, 1.95f).clientTrackingRange(10).build("builder"));
+    public static final RegistryObject<EntityType<SupplyTruck>> SUPPLY_TRUCK = ENTITIES.register("supply_truck", () ->
+            EntityType.Builder.<SupplyTruck>of(SupplyTruck::new, MobCategory.MISC)
+                    .sized(2.4f, 2.2f).clientTrackingRange(10).updateInterval(20).build("supply_truck"));
+
     public static final RegistryObject<CreativeModeTab> TAB = TABS.register("main", () -> CreativeModeTab.builder()
             .title(Component.translatable("itemGroup.cataclysm"))
             .icon(() -> new ItemStack(AIR_DEFENSE_ITEM.get()))
@@ -110,6 +119,8 @@ public class CataclysmMod {
                 out.accept(SHRAPNEL.get());
                 out.accept(IODINE.get());
                 out.accept(WATER.get());
+                out.accept(DIRTY_WATER.get());
+                out.accept(FLASK.get());
                 out.accept(AID_EGG.get());
                 out.accept(MARAUDER_EGG.get());
             }).build());
@@ -117,6 +128,7 @@ public class CataclysmMod {
     private static void attributes(EntityAttributeCreationEvent event) {
         event.put(AID_WORKER.get(), AidWorker.attributes().build());
         event.put(MARAUDER.get(), Marauder.attributes().build());
+        event.put(BUILDER.get(), Builder.attributes().build());
     }
 
     private static RegistryObject<SimpleParticleType> particle(String name) {

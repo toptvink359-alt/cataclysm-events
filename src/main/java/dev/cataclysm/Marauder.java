@@ -58,6 +58,7 @@ public class Marauder extends Monster {
 
     @Override
     public boolean canAttack(LivingEntity target) {
+        if (target instanceof Player player && Factions.of(player) == Factions.Side.MARAUDERS) return false;
         return !(target instanceof Marauder) && super.canAttack(target);
     }
 
@@ -65,10 +66,24 @@ public class Marauder extends Monster {
     protected void customServerAiStep() {
         super.customServerAiStep();
         LivingEntity target = getTarget();
-        if (target != null && distanceTo(target) > CataclysmConfig.MARAUDER_CHASE.get()) {
+        if (target != null && (distanceTo(target) > CataclysmConfig.MARAUDER_CHASE.get() || !canAttack(target))) {
             setTarget(null);
             getNavigation().stop();
         }
+    }
+
+    @Override
+    protected net.minecraft.world.InteractionResult mobInteract(Player player, net.minecraft.world.InteractionHand hand) {
+        if (hand == net.minecraft.world.InteractionHand.MAIN_HAND
+                && player instanceof net.minecraft.server.level.ServerPlayer p) {
+            if (Factions.of(p) == Factions.Side.MARAUDERS) {
+                if (isSleeping()) stopSleeping();
+                setTarget(null);
+                Trading.open(p, this);
+                return net.minecraft.world.InteractionResult.SUCCESS;
+            }
+        }
+        return super.mobInteract(player, hand);
     }
 
     @Override

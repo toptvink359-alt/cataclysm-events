@@ -12,7 +12,7 @@ import net.minecraft.util.RandomSource;
 
 public final class ClientState {
     static final int IDLE = 0, WARNING = 1, ACTIVE = 2;
-    static int phase, seconds, x, z, radiation;
+    static int phase, seconds, radiation, alarmAge;
     static BombType type = BombType.ARTILLERY;
     static boolean overlay = true;
     static float shake, thirst = -1;
@@ -44,8 +44,7 @@ public final class ClientState {
         phase = m.phase();
         type = BombType.byOrdinal(m.type());
         seconds = m.seconds();
-        x = m.x();
-        z = m.z();
+        if (previous == IDLE && phase != IDLE) alarmAge = 0;
         overlay = m.overlay();
         sirens = m.sirens();
         volume = m.volume();
@@ -86,11 +85,19 @@ public final class ClientState {
         Minecraft.getInstance().setScreen(new SettingsScreen(m.values()));
     }
 
+    public static void openTrade(Network.OpenTrade m) {
+        Minecraft mc = Minecraft.getInstance();
+        int page = mc.screen instanceof TradeScreen t ? t.page() : 0;
+        mc.setScreen(new TradeScreen(m, page));
+    }
+
     static void tick() {
         shake *= 0.9f;
         if (shake < 0.01f) shake = 0;
         if (flashTicks > 0) flashTicks--;
         if (clearTicks > 0) clearTicks--;
+        alarmAge++;
+        NewsPanel.tick();
         if (retry > 0) retry--;
         // ровно одна зацикленная сирена, пока идёт активная фаза
         if (phase == ACTIVE && sirens && volume > 0) {
@@ -108,6 +115,7 @@ public final class ClientState {
 
     static void reset() {
         stopSounds();
+        NewsPanel.clear();
         phase = IDLE;
         shake = 0;
         thirst = -1;

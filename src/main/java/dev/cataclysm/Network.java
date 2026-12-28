@@ -1,5 +1,9 @@
 package dev.cataclysm;
 
+import dev.cataclysm.client.NewsPanel;
+import net.minecraft.network.chat.Component;
+import java.util.ArrayList;
+import java.util.List;
 import dev.cataclysm.client.ClientState;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
@@ -17,21 +21,25 @@ import java.util.Map;
 import java.util.Optional;
 
 public final class Network {
-    private static final String VERSION = "3";
+    private static final String VERSION = "4";
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(CataclysmMod.ID, "main"), () -> VERSION, VERSION::equals, VERSION::equals);
 
-    public record Warning(int phase, int type, int seconds, int x, int z, boolean announce, boolean sirens, boolean overlay, float volume) {}
+    public record Warning(int phase, int type, int seconds, boolean announce, boolean sirens, boolean overlay, float volume) {}
     public record Status(float thirst, int radiation) {}
     public record Shake(float strength, boolean flash) {}
     public record OpenSettings(Map<String, String> values) {}
     public record SaveSettings(Map<String, String> values) {}
+    public record NewsItem(Component text, int seconds, int max, int margin, int height, boolean animate) {}
+    public record OpenTrade(int trader, long epoch, boolean marauder, int balance, List<Trading.Offer> offers) {}
+    public record Buy(int trader, long epoch, int index) {}
 
     public static void register() {
+        registerNewMessages();
         CHANNEL.registerMessage(0, Warning.class, (m, b) -> {
             b.writeVarInt(m.phase); b.writeVarInt(m.type); b.writeVarInt(m.seconds);
-            b.writeInt(m.x); b.writeInt(m.z); b.writeBoolean(m.announce); b.writeBoolean(m.sirens); b.writeBoolean(m.overlay); b.writeFloat(m.volume);
-        }, b -> new Warning(b.readVarInt(), b.readVarInt(), b.readVarInt(), b.readInt(), b.readInt(),
+            b.writeBoolean(m.announce); b.writeBoolean(m.sirens); b.writeBoolean(m.overlay); b.writeFloat(m.volume);
+        }, b -> new Warning(b.readVarInt(), b.readVarInt(), b.readVarInt(), 
                 b.readBoolean(), b.readBoolean(), b.readBoolean(), b.readFloat()), (m, ctx) -> {
             ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> ClientState.warning(m)));
             ctx.get().setPacketHandled(true);
@@ -72,6 +80,60 @@ public final class Network {
         }, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
     }
 
+    private static void registerNewMessages() {
+        CHANNEL.registerMessage(5, NewsItem.class, (m, b) -> {
+            b.writeComponent(m.text); b.writeVarInt(m.seconds); b.writeVarInt(m.max);
+            b.writeVarInt(m.margin); b.writeVarInt(m.height); b.writeBoolean(m.animate);
+        }, b -> new NewsItem(b.readComponent(), b.readVarInt(), b.readVarInt(), b.readVarInt(), b.readVarInt(),
+                b.readBoolean()), (m, ctx) -> {
+            ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> NewsPanel.add(m)));
+            ctx.get().setPacketHandled(true);
+        }, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+
+        CHANNEL.registerMessage(6, OpenTrade.class, (m, b) -> {
+            b.writeVarInt(m.trader); b.writeLong(m.epoch); b.writeBoolean(m.marauder); b.writeVarInt(m.balance);
+            b.writeVarInt(m.offers.size());
+            for (Trading.Offer o : m.offers) {
+                b.writeItem(o.stack()); b.writeVarInt(o.price());
+            }
+        }, b -> {
+            int trader = b.readVarInt();
+            long epoch = b.readLong();
+            boolean marauder = b.readBoolean();
+            int balance = b.readVarInt(), n = Math.min(b.readVarInt(), 64);
+            List<Trading.Offer> offers = new ArrayList<>();
+            for (int i = 0; i < n; i++) offers.add(new Trading.Offer(b.readItem(), b.readVarInt()));
+            return new OpenTrade(trader, epoch, marauder, balance, offers);
+        }, (m, ctx) -> {
+            ctx.get().enqueueWork(() -> DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> ClientState.openTrade(m)));
+            ctx.get().setPacketHandled(true);
+        }, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+
+        CHANNEL.registerMessage(7, Buy.class, (m, b) -> {
+            b.writeVarInt(m.trader); b.writeLong(m.epoch); b.writeVarInt(m.index);
+        }, b -> new Buy(b.readVarInt(), b.readLong(), b.readVarInt()), (m, ctx) -> {
+            ctx.get().enqueueWork(() -> {
+                ServerPlayer sender = ctx.get().getSender();
+                if (sender != null) Trading.buy(sender, m.trader, m.epoch, m.index);
+            });
+            ctx.get().setPacketHandled(true);
+        }, Optional.of(NetworkDirection.PLAY_TO_SERVER));
+    }
+
+    static void news(ServerPlayer player, Component text) {
+        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), new NewsItem(text, CataclysmConfig.NEWS_SECONDS.get(),
+                CataclysmConfig.NEWS_MAX.get(), CataclysmConfig.NEWS_MARGIN.get(), CataclysmConfig.NEWS_HEIGHT.get(),
+                CataclysmConfig.NEWS_ANIMATION.get()));
+    }
+
+    static void trade(ServerPlayer player, OpenTrade offer) {
+        CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), offer);
+    }
+
+    public static void buy(int trader, long epoch, int index) {
+        CHANNEL.sendToServer(new Buy(trader, epoch, index));
+    }
+
     static void status(ServerPlayer player, float thirst, int radiation) {
         CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), new Status(thirst, radiation));
     }
@@ -89,7 +151,7 @@ public final class Network {
     }
 
     private static Warning packet(CataclysmData d, boolean sound) {
-        return new Warning(d.phase.ordinal(), d.type.ordinal(), d.timer / 20, d.target.getX(), d.target.getZ(),
+        return new Warning(d.phase.ordinal(), d.type.ordinal(), d.timer / 20,
                 sound, CataclysmConfig.SIRENS.get(), CataclysmConfig.OVERLAY.get(),
                 CataclysmConfig.VOLUME.get().floatValue());
     }

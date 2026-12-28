@@ -22,12 +22,15 @@ public final class CataclysmCommands {
             start.then(literal(t.id()).executes(c -> start(c.getSource(), t)));
         }
 
-        start.then(literal("nuclear").executes(c -> start(c.getSource(), BombType.GAS)));
-
         dispatcher.register(literal("cataclysm")
                 .executes(c -> say(c.getSource(), Component.translatable("cataclysm.info")))
                 .then(literal("status").executes(c -> status(c.getSource())))
                 .then(start)
+                .then(admin("truck").executes(c -> {
+                    ServerLevel level = c.getSource().getServer().overworld();
+                    boolean ok = SupplyTruckManager.spawn(level, CataclysmData.get(level));
+                    return say(c.getSource(), Component.translatable(ok ? "cataclysm.cmd.truck" : "cataclysm.cmd.truck_failed"));
+                }))
                 .then(admin("stop").executes(c -> {
                     ServerLevel level = c.getSource().getServer().overworld();
                     CataclysmData d = CataclysmData.get(level);
@@ -94,7 +97,7 @@ public final class CataclysmCommands {
         say(source, Component.translatable("cataclysm.status.phase", Component.translatable("cataclysm.phase." + d.phase.name())));
         if (d.phase != CataclysmData.Phase.IDLE) {
             say(source, Component.translatable("cataclysm.status.event",
-                    Component.translatable("cataclysm.type." + d.type.id()), d.target.getX(), d.target.getZ()));
+                    Component.translatable("cataclysm.type." + d.type.id())));
         } else if (d.paused || !CataclysmConfig.AUTO.get()) {
             say(source, Component.translatable("cataclysm.status.off"));
         } else {

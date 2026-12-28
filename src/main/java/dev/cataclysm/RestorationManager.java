@@ -51,7 +51,8 @@ public final class RestorationManager {
         // снизу вверх: сначала опоры, потом стены и крыши
         area.sort(Comparator.<BlockPos>comparingInt(BlockPos::getY).thenComparingDouble(p -> p.distSqr(center)));
         d.repairs.addAll(area.subList(0, Math.min(area.size(), CataclysmConfig.RESTORE_LIMIT.get())));
-        BombardmentManager.broadcast(level, Component.translatable("cataclysm.restore.start", center.getX(), center.getZ())
+        ConstructionCrews.begin(level, center);
+        BombardmentManager.broadcast(level, Component.translatable("cataclysm.restore.start")
                 .withStyle(ChatFormatting.GREEN));
         return d.repairs.size();
     }

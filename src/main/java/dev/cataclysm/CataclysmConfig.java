@@ -122,9 +122,9 @@ public final class CataclysmConfig {
 
 
     static { section("NuclearStrike"); }
-    public static final ForgeConfigSpec.BooleanValue CLOUDS = bool("cloudEnabled", 17, true, "Оставлять зелёные облака");
-    public static final ForgeConfigSpec.IntValue CLOUD_SECONDS = integer("cloudSeconds", 17, 90, 5, 1800, "Сколько секунд живёт облако");
-    public static final ForgeConfigSpec.IntValue CLOUD_FADE = integer("cloudFadeSeconds", 17, 45, 1, 600, "За сколько секунд в конце облако исчезает");
+    public static final ForgeConfigSpec.BooleanValue CLOUDS = bool("cloudEnabled", 17, true, "Радиация после ядерного удара");
+    public static final ForgeConfigSpec.IntValue CLOUD_SECONDS = integer("cloudSeconds", 17, 90, 5, 1800, "Сколько секунд держится радиация");
+    public static final ForgeConfigSpec.IntValue CLOUD_FADE = integer("cloudFadeSeconds", 17, 45, 1, 600, "За сколько секунд в конце радиация спадает");
     public static final ForgeConfigSpec.IntValue NUCLEAR_SHELLS = integer("nuclearShells", 17, 2, 1, 16, "Боеголовок за событие");
 
     static { next("ArtilleryStrike"); }
@@ -162,6 +162,98 @@ public final class CataclysmConfig {
     public static final ForgeConfigSpec.IntValue SHARD_LIFETIME = integer("shardLifetime", 16, 180, 10, 3600, "Срок жизни осколка, с");
     public static final ForgeConfigSpec.IntValue MAX_SHARDS = integer("maxShards", 16, 200, 0, 2000, "Предел осколков в мире");
     public static final ForgeConfigSpec.IntValue MAX_TEMPORARY = integer("maxTemporary", 16, 100, 10, 500, "Предел временных объектов");
+
+    static { next("Factions"); }
+    public static final ForgeConfigSpec.BooleanValue FACTIONS = bool("factionsEnabled", 18, true, "Фракции");
+    public static final ForgeConfigSpec.BooleanValue FACTION_SWITCH = bool("factionSwitchAllowed", 18, true, "Разрешить менять фракцию");
+    public static final ForgeConfigSpec.IntValue FACTION_COOLDOWN = integer("factionCooldownMinutes", 18, 10, 0, 10080, "Пауза перед сменой, минут");
+
+    static { next("MarauderTrade"); }
+    public static final ForgeConfigSpec.IntValue TRADE_REFRESH = integer("tradeRefreshMinutes", 19, 20, 1, 1440, "Обновление ассортимента, минут");
+    public static final ForgeConfigSpec.IntValue TRADE_FOOD_COUNT = integer("tradeFoodCount", 19, 4, 1, 64, "Еды за одну покупку");
+    public static final ForgeConfigSpec.IntValue RARE_CHANCE = integer("tradeChainChance", 19, 50, 0, 100, "Шанс каждой части кольчуги, %");
+    public static final ForgeConfigSpec.IntValue DIAMOND_CHANCE = integer("tradeDiamondChance", 19, 10, 0, 100, "Шанс алмазной брони, %");
+    public static final ForgeConfigSpec.IntValue PRICE_BREAD = integer("priceBread", 19, 2, 1, 2000, "Цена: Хлеб");
+    public static final ForgeConfigSpec.IntValue PRICE_MEAT = integer("priceMeat", 19, 4, 1, 2000, "Цена: Стейк");
+    public static final ForgeConfigSpec.IntValue PRICE_CARROT = integer("priceCarrot", 19, 6, 1, 2000, "Цена: Золотая морковь");
+    public static final ForgeConfigSpec.IntValue PRICE_WATER = integer("priceWater", 19, 3, 1, 2000, "Цена: Чистая вода");
+    public static final ForgeConfigSpec.IntValue PRICE_DIRTY_WATER = integer("priceDirtyWater", 19, 1, 1, 2000, "Цена: Сырая вода");
+    public static final ForgeConfigSpec.IntValue PRICE_STONE_SWORD = integer("priceStoneSword", 19, 5, 1, 2000, "Цена: Каменный меч");
+    public static final ForgeConfigSpec.IntValue PRICE_IRON_SWORD = integer("priceIronSword", 19, 16, 1, 2000, "Цена: Железный меч");
+    public static final ForgeConfigSpec.IntValue PRICE_CHAIN = integer("priceChainArmor", 19, 20, 1, 2000, "Цена: Часть кольчуги");
+    public static final ForgeConfigSpec.IntValue PRICE_DIAMOND = integer("priceDiamondArmor", 19, 96, 1, 2000, "Цена: Часть алмазной брони");
+    public static final ForgeConfigSpec.ConfigValue<String> MARAUDER_EXTRA = text("marauderExtraGoods", 19, "");
+
+    static { next("VolunteerTruck"); }
+    public static final ForgeConfigSpec.BooleanValue TRUCK = bool("truckEnabled", 20, true, "Волонтёрский фургон");
+    public static final ForgeConfigSpec.IntValue TRUCK_INTERVAL = integer("truckIntervalMinutes", 20, 30, 1, 1440, "Интервал, минут");
+    public static final ForgeConfigSpec.IntValue TRUCK_CHANCE = integer("truckChance", 20, 70, 0, 100, "Вероятность появления, %");
+    public static final ForgeConfigSpec.IntValue TRUCK_MINUTES = integer("truckLifetimeMinutes", 20, 10, 1, 120, "Время доступности, минут");
+    public static final ForgeConfigSpec.IntValue TRUCK_ERROR = integer("truckCoordError", 20, 80, 15, 500, "Погрешность координат, блоков");
+    public static final ForgeConfigSpec.IntValue TRUCK_FOOD = integer("truckFood", 20, 24, 0, 256, "Хлеба");
+    public static final ForgeConfigSpec.IntValue TRUCK_WATER = integer("truckWater", 20, 16, 0, 128, "Бутылок воды");
+    public static final ForgeConfigSpec.IntValue TRUCK_BOWS = integer("truckBows", 20, 2, 0, 8, "Луков");
+    public static final ForgeConfigSpec.IntValue TRUCK_ARROWS = integer("truckArrows", 20, 48, 0, 320, "Стрел");
+
+    static { next("ConstructionWorkers"); }
+    public static final ForgeConfigSpec.BooleanValue BUILDERS = bool("buildersEnabled", 21, true, "Строители при восстановлении");
+    public static final ForgeConfigSpec.IntValue BUILDER_COUNT = integer("builderCount", 21, 4, 1, 12, "Строителей в бригаде");
+    public static final ForgeConfigSpec.IntValue BUILDER_RADIUS = integer("builderRadius", 21, 8, 2, 24, "Радиус появления");
+    public static final ForgeConfigSpec.IntValue BUILDER_MAX_WORK = integer("builderMaxWorkMinutes", 21, 30, 1, 240, "Предел времени работ, минут");
+    public static final ForgeConfigSpec.IntValue BUILDER_LINGER = integer("builderLingerSeconds", 21, 300, 0, 3600, "Сколько остаются после работ, секунд");
+
+    static { next("ConstructionTrade"); }
+    public static final ForgeConfigSpec.IntValue PRICE_OBSIDIAN = integer("priceObsidian", 22, 48, 1, 2000, "Цена: Обсидиан");
+    public static final ForgeConfigSpec.IntValue PRICE_BRICKS = integer("priceBricks", 22, 8, 1, 2000, "Цена: Кирпичи x16");
+    public static final ForgeConfigSpec.IntValue PRICE_STONE = integer("priceStoneBlocks", 22, 8, 1, 2000, "Цена: Камень x32");
+    public static final ForgeConfigSpec.IntValue PRICE_OTHER_BLOCKS = integer("priceOtherBlocks", 22, 6, 1, 2000, "Цена: Прочие блоки");
+    public static final ForgeConfigSpec.ConfigValue<String> BUILDER_EXTRA = text("builderExtraGoods", 22, "");
+
+    static { next("WaterSystem"); }
+    public static final ForgeConfigSpec.BooleanValue BOILING = bool("boilingEnabled", 23, true, "Сырая вода и кипячение");
+    public static final ForgeConfigSpec.IntValue BOIL_SECONDS = integer("boilSeconds", 23, 30, 1, 600, "Время кипячения, секунд");
+    public static final ForgeConfigSpec.BooleanValue BOIL_SOUL = bool("boilOnSoulCampfire", 23, true, "Кипятить на костре душ");
+    public static final ForgeConfigSpec.IntValue DIRTY_SICK_CHANCE = integer("dirtyWaterSickChance", 23, 40, 0, 100, "Шанс отравиться сырой водой, %");
+
+    static { next("NewsSystem"); }
+    public static final ForgeConfigSpec.BooleanValue NEWS = bool("newsEnabled", 24, true, "Панель Вести");
+    public static final ForgeConfigSpec.IntValue NEWS_SECONDS = integer("newsSeconds", 24, 12, 3, 120, "Время показа, секунд");
+    public static final ForgeConfigSpec.IntValue NEWS_MAX = integer("newsMax", 24, 4, 1, 8, "Сообщений одновременно");
+    public static final ForgeConfigSpec.IntValue NEWS_MARGIN = integer("newsMargin", 24, 8, 0, 200, "Отступ от правого края");
+    public static final ForgeConfigSpec.IntValue NEWS_HEIGHT = integer("newsHeightPercent", 24, 32, 5, 75, "Верх панели, % высоты экрана");
+    public static final ForgeConfigSpec.BooleanValue NEWS_ANIMATION = bool("newsAnimation", 24, true, "Плавное появление");
+    public static final ForgeConfigSpec.BooleanValue NEWS_STATS = bool("newsStatistics", 24, true, "Сообщать о пострадавших");
+
+    static { next("DroneEffects"); }
+    public static final ForgeConfigSpec.IntValue DRONE_MISS = integer("droneMissChance", 13, 35, 0, 100, "Шанс промаха, %");
+    public static final ForgeConfigSpec.IntValue DRONE_SHARDS = integer("droneShrapnelCount", 13, 10, 0, 100, "Осколков от дрона");
+    public static final ForgeConfigSpec.BooleanValue BLEED_ON = bool("droneBleedEnabled", 25, true, "Кровотечение");
+    public static final ForgeConfigSpec.IntValue BLEED_RADIUS = integer("droneBleedRadius", 25, 4, 1, 32, "Кровотечение: радиус");
+    public static final ForgeConfigSpec.IntValue BLEED_CHANCE = integer("droneBleedChance", 25, 50, 0, 100, "Кровотечение: вероятность, %");
+    public static final ForgeConfigSpec.IntValue BLEED_SECONDS = integer("droneBleedSeconds", 25, 8, 1, 60, "Кровотечение: секунд");
+    public static final ForgeConfigSpec.BooleanValue SLOW_ON = bool("droneSlowEnabled", 25, true, "Замедление");
+    public static final ForgeConfigSpec.IntValue SLOW_RADIUS = integer("droneSlowRadius", 25, 6, 1, 32, "Замедление: радиус");
+    public static final ForgeConfigSpec.IntValue SLOW_CHANCE = integer("droneSlowChance", 25, 70, 0, 100, "Замедление: вероятность, %");
+    public static final ForgeConfigSpec.IntValue SLOW_SECONDS = integer("droneSlowSeconds", 25, 6, 1, 60, "Замедление: секунд");
+    public static final ForgeConfigSpec.BooleanValue DSTUN_ON = bool("droneStunEnabled", 25, true, "Оглушение");
+    public static final ForgeConfigSpec.IntValue DSTUN_RADIUS = integer("droneStunRadius", 25, 5, 1, 32, "Оглушение: радиус");
+    public static final ForgeConfigSpec.IntValue DSTUN_CHANCE = integer("droneStunChance", 25, 30, 0, 100, "Оглушение: вероятность, %");
+    public static final ForgeConfigSpec.IntValue DSTUN_SECONDS = integer("droneStunSeconds", 25, 3, 1, 60, "Оглушение: секунд");
+
+    static { next("GeneralAttackSettings"); }
+
+    /** [0] общие коэффициенты, [1] ядерный удар, [2] артиллерия, [3] бомбардировки. */
+    static final ForgeConfigSpec.DoubleValue[][] TUNING = new ForgeConfigSpec.DoubleValue[4][5];
+    static {
+        String[] groups = {"common", "nuclear", "artillery", "bombing"};
+        String[] names = {"Intensity", "Shrapnel", "Effects", "Sound", "Destruction"};
+        for (int g = 0; g < 4; g++) {
+            for (int i = 0; i < 5; i++) {
+                B.comment("Коэффициент: " + groups[g] + " " + names[i]);
+                TUNING[g][i] = decimal(groups[g] + names[i], g == 0 ? 26 : 27, 1.0, 0.1, 3.0);
+            }
+        }
+    }
     static { B.pop(); }
 
     public static final ForgeConfigSpec SPEC = B.build();

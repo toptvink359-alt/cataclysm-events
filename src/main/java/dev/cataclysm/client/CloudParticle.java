@@ -5,7 +5,7 @@ import net.minecraft.client.particle.*;
 import net.minecraft.core.particles.SimpleParticleType;
 
 public class CloudParticle extends TextureSheetParticle {
-    enum Kind { SMOKE, FLASH, GAS, REPAIR }
+    enum Kind { SMOKE, FLASH, REPAIR }
 
     private final Kind kind;
     private final float startSize, startAlpha;
@@ -33,12 +33,6 @@ public class CloudParticle extends TextureSheetParticle {
                 lifetime = 7;
                 quadSize = 7f;
                 alpha = 1f;
-            }
-            case GAS -> {
-                setColor(0.35f + random.nextFloat() * 0.2f, 0.85f, 0.2f);
-                lifetime = 40 + random.nextInt(30);
-                quadSize = 1.2f + random.nextFloat();
-                alpha = 0.4f;
             }
             case REPAIR -> {
                 setColor(0.4f, 1f, 0.9f);

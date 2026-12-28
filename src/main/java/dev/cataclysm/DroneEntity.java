@@ -25,6 +25,8 @@ public class DroneEntity extends Entity {
     private static final int LIFETIME = 600;
     private UUID target;
     private Vec3 aim = Vec3.ZERO;
+    private Vec3 error = Vec3.ZERO;
+    private boolean miss;
 
     public DroneEntity(EntityType<? extends DroneEntity> type, Level level) {
         super(type, level);
@@ -35,8 +37,24 @@ public class DroneEntity extends Entity {
         this(CataclysmMod.DRONE.get(), level);
         setPos(pos);
         target = player == null ? null : player.getUUID();
-        aim = player == null ? fallback : player.getEyePosition();
+        miss = level.random.nextInt(100) < CataclysmConfig.DRONE_MISS.get();
+        double angle = level.random.nextDouble() * Math.PI * 2;
+        double len = miss ? 4 + level.random.nextDouble() * 4 : level.random.nextDouble() * 1.2;
+        error = new Vec3(Math.cos(angle) * len, 0, Math.sin(angle) * len);
+        aim = (player == null ? fallback : aimAt(player)).add(error);
         setDeltaMovement(aim.subtract(pos).normalize().scale(CataclysmConfig.DRONE_SPEED.get()));
+    }
+
+    private Vec3 aimAt(ServerPlayer player) {
+        return miss ? player.position() : player.getEyePosition();
+    }
+
+    /** Наводится только на видимую цель и не ближе 10 блоков: от дрона можно уклониться или спрятаться. */
+    private boolean sees(ServerLevel level, ServerPlayer player) {
+        Vec3 eye = player.getEyePosition();
+        double dx = eye.x - getX(), dz = eye.z - getZ();
+        return dx * dx + dz * dz > 100 && level.clip(new ClipContext(position(), eye, ClipContext.Block.COLLIDER,
+                ClipContext.Fluid.NONE, this)).getType() == HitResult.Type.MISS;
     }
 
     @Override
@@ -50,8 +68,9 @@ public class DroneEntity extends Entity {
             return;
         }
         ServerPlayer player = target == null ? null : server.getServer().getPlayerList().getPlayer(target);
-        if (player != null && player.level() == server && player.isAlive() && !player.isSpectator()) {
-            aim = player.getEyePosition();
+        if (player != null && player.level() == server && player.isAlive() && !player.isSpectator()
+                && tickCount % 5 == 0 && sees(server, player)) {
+            aim = aimAt(player).add(error);
         }
         Vec3 from = position();
         Vec3 wanted = aim.subtract(from).normalize().scale(CataclysmConfig.DRONE_SPEED.get());
@@ -59,13 +78,14 @@ public class DroneEntity extends Entity {
         Vec3 to = from.add(motion);
         if (CataclysmData.get(server).isDefendedByAir(blockPosition())) {
             AirDefenseBlock.intercept(server, from);
+            ShrapnelManager.burst(server, CataclysmData.get(server), from, CataclysmConfig.DRONE_SHARDS.get(), true);
             discard();
             return;
         }
         var hit = server.clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.ANY, this));
         if (hit.getType() != HitResult.Type.MISS) {
             detonate(server, hit.getLocation().subtract(motion.normalize().scale(0.3)));
-        } else if (to.distanceTo(aim) < 1.5 || tickCount > LIFETIME) {
+        } else if (from.distanceTo(aim) <= motion.length() + 1.0 || tickCount > LIFETIME) {
             detonate(server, to);
         } else {
             setDeltaMovement(motion);

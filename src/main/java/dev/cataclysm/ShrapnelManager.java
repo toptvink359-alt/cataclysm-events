@@ -23,7 +23,8 @@ import java.util.List;
 public final class ShrapnelManager {
     private static final String TAG = "CataclysmShard";
 
-    static void burst(ServerLevel level, CataclysmData d, Vec3 at, int count) {
+    /** @param intercepted обломки сбитого дрона: падают и внутри зоны ПВО, никого не раня */
+    static void burst(ServerLevel level, CataclysmData d, Vec3 at, int count, boolean intercepted) {
         if (!CataclysmConfig.SHRAPNEL.get()) return;
         var random = level.random;
         double range = CataclysmConfig.SHRAPNEL_RANGE.get();
@@ -41,10 +42,10 @@ public final class ShrapnelManager {
             int x = (int) Math.floor(at.x + dx * len), z = (int) Math.floor(at.z + dz * len);
             if (!level.hasChunkAt(new BlockPos(x, (int) at.y, z))) continue;
             BlockPos land = new BlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z);
-            if (d.isProtected(land)) continue;
-            if (damage > 0 && CataclysmConfig.HURT.get()) {
+            if (intercepted ? d.isZone(land) : d.isProtected(land)) continue;
+            if (!intercepted && damage > 0 && CataclysmConfig.HURT.get()) {
                 for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(land).inflate(0.7))) {
-                    e.hurt(level.damageSources().generic(), damage);
+                    if (e.hurt(level.damageSources().generic(), damage)) d.casualty(e);
                 }
             }
             if (CataclysmConfig.SHRAPNEL_DROP.get() && alive < CataclysmConfig.MAX_SHARDS.get()
