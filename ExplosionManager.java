@@ -60,14 +60,24 @@ public final class ExplosionManager {
         int radius = (int) Math.round(Math.min(CataclysmConfig.MAX_RADIUS.get(), power * CataclysmConfig.SCALE.get()));
         radius = Math.max(2, radius);
         effects(level, at, type, sub, radius);
+        int shards = CataclysmConfig.SHRAPNEL_COUNT.get();
+        ShrapnelManager.burst(level, d, at, sub ? shards / 4 : shards);
+        if (type == BombType.ARTILLERY) artillery(level, d, at);
         if (CataclysmConfig.HURT.get()) hurt(level, d, at, type, sub);
-        boolean fire = CataclysmConfig.FIRE.get() && (sub || type == BombType.HEAVY);
+        boolean fire = CataclysmConfig.FIRE.get() && (sub || type == BombType.HEAVY || type == BombType.PHOSPHORUS);
         if (CataclysmConfig.DESTROY.get()) d.blasts.add(new Job(center, radius, power, fire));
-        if (type == BombType.GAS) EnvironmentalEffectsManager.addGas(level, d, center);
+        if (type == BombType.PHOSPHORUS) phosphorus(level, d, at);
+        if (type == BombType.GAS && CataclysmConfig.CLOUDS.get()) EnvironmentalEffectsManager.addGas(level, d, center);
         if (fire && level.random.nextInt(3) != 0) EnvironmentalEffectsManager.ignite(level, d, center.above(), 3);
     }
 
     public static void tick(ServerLevel level, CataclysmData d) {
+        if (level.getGameTime() % 4 == 0) {
+            d.smokes.removeIf(s -> (s.life -= 4) <= 0);
+            for (CataclysmData.Smoke s : d.smokes) {
+                send(level, ParticleTypes.CAMPFIRE_COSY_SMOKE, Vec3.atCenterOf(s.pos), 2, 0.3, 0.01);
+            }
+        }
         int budget = CataclysmConfig.BLOCKS_PER_TICK.get();
         int scans = budget * 8;
         Set<Block> excluded = d.blasts.isEmpty() ? Set.of() : excluded();
@@ -146,6 +156,52 @@ public final class ExplosionManager {
         return true;
     }
 
+    /** Белая вспышка, искры, огонь и слепота тем, кто видит разрыв. Стена защищает. */
+    private static void phosphorus(ServerLevel level, CataclysmData d, Vec3 at) {
+        Vec3 burst = at.add(0, 2, 0);
+        send(level, ParticleTypes.FIREWORK, burst, 250, 0.5, 0.45);
+        send(level, ParticleTypes.END_ROD, burst, 120, 2.0, 0.2);
+        send(level, ParticleTypes.CLOUD, burst, 80, 3.0, 0.05);
+        for (int i = 0; i < 16; i++) {
+            int x = (int) Math.floor(at.x) + level.random.nextInt(13) - 6;
+            int z = (int) Math.floor(at.z) + level.random.nextInt(13) - 6;
+            BlockPos pos = new BlockPos(x, level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, x, z), z);
+            EnvironmentalEffectsManager.ignite(level, d, pos, 2);
+        }
+        if (!CataclysmConfig.HURT.get()) return;
+        double radius = CataclysmConfig.BLIND_RADIUS.get();
+        int ticks = CataclysmConfig.BLIND_SECONDS.get() * 20;
+        for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(at, at).inflate(radius))) {
+            if (e.position().distanceTo(at) > radius || d.isProtected(e.blockPosition())) continue;
+            var sight = level.clip(new net.minecraft.world.level.ClipContext(burst, e.getEyePosition(),
+                    net.minecraft.world.level.ClipContext.Block.VISUAL, net.minecraft.world.level.ClipContext.Fluid.NONE, e));
+            if (sight.getType() != net.minecraft.world.phys.HitResult.Type.MISS) continue;
+            e.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.BLINDNESS, ticks));
+            if (e instanceof ServerPlayer p) Network.shake(p, 0.2f, true);
+        }
+    }
+
+    /** Оглушение рядом с разрывом и долгий дым, если снаряд попал в постройку. */
+    private static void artillery(ServerLevel level, CataclysmData d, Vec3 at) {
+        BlockPos hit = BlockPos.containing(at);
+        for (BlockPos p : BlockPos.betweenClosed(hit.offset(-2, -1, -2), hit.offset(2, 2, 2))) {
+            BlockState s = level.getBlockState(p);
+            if (s.is(BlockTags.PLANKS) || s.is(BlockTags.DOORS) || s.is(BlockTags.STAIRS) || s.is(BlockTags.SLABS)
+                    || s.is(BlockTags.WOOL) || s.is(BlockTags.STONE_BRICKS) || s.is(Blocks.BRICKS) || s.is(Blocks.GLASS)) {
+                if (d.smokes.size() < CataclysmConfig.MAX_TEMPORARY.get()) d.smokes.add(new CataclysmData.Smoke(hit.above()));
+                break;
+            }
+        }
+        double radius = CataclysmConfig.STUN_RADIUS.get();
+        if (radius <= 0 || !CataclysmConfig.HURT.get()) return;
+        for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(at, at).inflate(radius))) {
+            if (e.position().distanceTo(at) > radius || d.isProtected(e.blockPosition())) continue;
+            e.addEffect(new net.minecraft.world.effect.MobEffectInstance(CataclysmMod.STUN.get(),
+                    CataclysmConfig.STUN_SECONDS.get() * 20));
+            if (e instanceof ServerPlayer p) Network.shake(p, 0.8f, false);
+        }
+    }
+
     private static final ResourceKey<DamageType> BOMB_DAMAGE =
             ResourceKey.create(Registries.DAMAGE_TYPE, new ResourceLocation(CataclysmMod.ID, "bombardment"));
 
@@ -154,7 +210,8 @@ public final class ExplosionManager {
      * дальше плавно до нуля. Броню и защиту от взрывов учитывает сама игра.
      */
     private static void hurt(ServerLevel level, CataclysmData d, Vec3 at, BombType type, boolean sub) {
-        double size = sub ? 0.5 : type == BombType.HEAVY ? 1.6 : type == BombType.GAS ? 0.5 : 1;
+        double size = sub || type == BombType.PHOSPHORUS || type == BombType.DRONE ? 0.5
+                : type == BombType.HEAVY ? 1.6 : type == BombType.GAS ? 1.4 : 1;
         double edge = 10 * size, reach = edge + CataclysmConfig.DAMAGE_FALLOFF.get() * size;
         var source = new DamageSource(level.registryAccess().registryOrThrow(Registries.DAMAGE_TYPE)
                 .getHolderOrThrow(BOMB_DAMAGE), at);
@@ -167,6 +224,12 @@ public final class ExplosionManager {
                 double t = (dist - 3 * size) / (edge - 3 * size);
                 damage = CataclysmConfig.NEAR_DAMAGE.get() * (1 - t) + CataclysmConfig.EDGE_DAMAGE.get() * t;
             } else damage = CataclysmConfig.EDGE_DAMAGE.get() * (1 - (dist - edge) / (reach - edge));
+            // стена между разрывом и целью гасит три четверти урона (кроме ядерного и мощного)
+            if (type != BombType.GAS && type != BombType.HEAVY && level.clip(new net.minecraft.world.level.ClipContext(
+                    at.add(0, 0.6, 0), e.getEyePosition(), net.minecraft.world.level.ClipContext.Block.COLLIDER,
+                    net.minecraft.world.level.ClipContext.Fluid.NONE, e)).getType() != net.minecraft.world.phys.HitResult.Type.MISS) {
+                damage *= 0.25;
+            }
             e.invulnerableTime = 0;
             e.hurt(source, (float) damage);
             double f = 1 - dist / reach;
@@ -177,7 +240,7 @@ public final class ExplosionManager {
     }
 
     private static void effects(ServerLevel level, Vec3 at, BombType type, boolean sub, int radius) {
-        boolean heavy = type == BombType.HEAVY;
+        boolean heavy = type == BombType.HEAVY || type == BombType.GAS;
         send(level, CataclysmMod.FLASH.get(), at.add(0, 1, 0), heavy ? 6 : 1, heavy ? 2 : 0.1, 0);
         send(level, ParticleTypes.EXPLOSION_EMITTER, at, heavy ? 4 : 1, radius * 0.3, 0);
         send(level, CataclysmMod.SMOKE.get(), at.add(0, 1, 0), radius * (sub ? 4 : 10), radius * 0.4, 0.08);

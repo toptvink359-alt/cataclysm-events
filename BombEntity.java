@@ -1,5 +1,6 @@
 package dev.cataclysm;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
@@ -23,6 +24,8 @@ public class BombEntity extends Entity {
     private static final EntityDataAccessor<Integer> TYPE = SynchedEntityData.defineId(BombEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Boolean> SUB = SynchedEntityData.defineId(BombEntity.class, EntityDataSerializers.BOOLEAN);
 
+    static final double ARTILLERY_GRAVITY = 0.08;
+
     public BombEntity(EntityType<? extends BombEntity> type, Level level) {
         super(type, level);
         noCulling = true;
@@ -44,12 +47,17 @@ public class BombEntity extends Entity {
         super.tick();
         Vec3 from = position();
         Vec3 motion = getDeltaMovement();
-        if (isSub()) {
-            motion = motion.add(0, -0.06, 0);
+        if (isSub() || bombType() == BombType.ARTILLERY) {
+            motion = motion.add(0, isSub() ? -0.06 : -ARTILLERY_GRAVITY, 0);
             setDeltaMovement(motion);
         }
         Vec3 to = from.add(motion);
         if (level() instanceof ServerLevel server) {
+            if (CataclysmData.get(server).isDefendedByAir(BlockPos.containing(to))) {
+                AirDefenseBlock.intercept(server, from);
+                discard();
+                return;
+            }
             BlockHitResult hit = server.clip(new ClipContext(from, to, ClipContext.Block.COLLIDER, ClipContext.Fluid.ANY, this));
             if (hit.getType() != HitResult.Type.MISS) {
                 impact(server, hit.getLocation());

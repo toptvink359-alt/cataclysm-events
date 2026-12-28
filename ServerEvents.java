@@ -26,6 +26,7 @@ public class ServerEvents {
         RestorationManager.tick(level, d);
         FloatingBlocks.tick(level, d);
         NpcSpawner.tick(level, d);
+        ShrapnelManager.tick(level, d);
     }
 
     // Всё, что игрок поставил или сломал сам, больше не восстанавливается.

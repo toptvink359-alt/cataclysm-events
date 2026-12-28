@@ -20,6 +20,7 @@ public final class ClientSetup {
     @SubscribeEvent
     public static void renderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(CataclysmMod.BOMB.get(), BombRenderer::new);
+        event.registerEntityRenderer(CataclysmMod.DRONE.get(), DroneRenderer::new);
         event.registerEntityRenderer(CataclysmMod.AID_WORKER.get(),
                 c -> new NpcRenderer<>(c, "aid", dev.cataclysm.AidWorker::variant));
         event.registerEntityRenderer(CataclysmMod.MARAUDER.get(),

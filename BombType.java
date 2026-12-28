@@ -5,10 +5,12 @@ import net.minecraft.ChatFormatting;
 import java.util.Locale;
 
 public enum BombType {
-    NORMAL(7f, 0xB0B0B0, ChatFormatting.RED),
+    ARTILLERY(6f, 0xB0B0B0, ChatFormatting.RED),
     CLUSTER(5f, 0xE0A020, ChatFormatting.GOLD),
-    GAS(3f, 0x70D040, ChatFormatting.GREEN),
-    HEAVY(12f, 0x802020, ChatFormatting.DARK_RED);
+    GAS(10f, 0x70D040, ChatFormatting.GREEN),
+    HEAVY(12f, 0x802020, ChatFormatting.DARK_RED),
+    PHOSPHORUS(3f, 0xF4F4D8, ChatFormatting.WHITE),
+    DRONE(3f, 0x808878, ChatFormatting.GRAY);
 
     public final float power;
     public final int color;
@@ -24,19 +26,23 @@ public enum BombType {
 
     public boolean enabled() {
         return switch (this) {
-            case NORMAL -> CataclysmConfig.ENABLE_NORMAL.get();
+            case ARTILLERY -> CataclysmConfig.ENABLE_ARTILLERY.get();
             case CLUSTER -> CataclysmConfig.ENABLE_CLUSTER.get();
             case GAS -> CataclysmConfig.ENABLE_GAS.get();
             case HEAVY -> CataclysmConfig.ENABLE_HEAVY.get();
+            case PHOSPHORUS -> CataclysmConfig.ENABLE_PHOSPHORUS.get();
+            case DRONE -> CataclysmConfig.ENABLE_DRONE.get();
         };
     }
 
     public int weight() {
         return switch (this) {
-            case NORMAL -> CataclysmConfig.WEIGHT_NORMAL.get();
+            case ARTILLERY -> CataclysmConfig.WEIGHT_ARTILLERY.get();
             case CLUSTER -> CataclysmConfig.WEIGHT_CLUSTER.get();
             case GAS -> CataclysmConfig.WEIGHT_GAS.get();
             case HEAVY -> CataclysmConfig.WEIGHT_HEAVY.get();
+            case PHOSPHORUS -> CataclysmConfig.WEIGHT_PHOSPHORUS.get();
+            case DRONE -> CataclysmConfig.WEIGHT_DRONE.get();
         };
     }
 

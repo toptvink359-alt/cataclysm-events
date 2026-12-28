@@ -51,6 +51,9 @@ public class Marauder extends Monster {
         targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, 10, true, false,
                 // спящий замечает только того, кто подошёл вплотную
                 target -> distanceTo(target) <= (isSleeping() ? 4 : CataclysmConfig.MARAUDER_DETECT.get())));
+        targetSelector.addGoal(3, new NearestAttackableTargetGoal<>(this, AidWorker.class, 40, true, false,
+                target -> CataclysmConfig.NPC_HUNTED.get() && !isSleeping()
+                        && distanceTo(target) <= CataclysmConfig.MARAUDER_DETECT.get()));
     }
 
     @Override

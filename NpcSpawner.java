@@ -89,7 +89,7 @@ public final class NpcSpawner {
             int z = near.getZ() + level.random.nextInt(7) - 3;
             BlockPos pos = home != null ? new BlockPos(x, near.getY(), z)
                     : new BlockPos(x, level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z);
-            if (!level.isPositionEntityTicking(pos) || d.isProtected(pos)
+            if (!level.isPositionEntityTicking(pos) || d.isZone(pos)
                     || !level.getBlockState(pos.below()).isFaceSturdy(level, pos.below(), Direction.UP)
                     || !level.noCollision(type.getAABB(x + 0.5, pos.getY(), z + 0.5))) continue;
             boolean marauder = type == CataclysmMod.MARAUDER.get();

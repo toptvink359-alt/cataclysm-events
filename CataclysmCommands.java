@@ -22,6 +22,8 @@ public final class CataclysmCommands {
             start.then(literal(t.id()).executes(c -> start(c.getSource(), t)));
         }
 
+        start.then(literal("nuclear").executes(c -> start(c.getSource(), BombType.GAS)));
+
         dispatcher.register(literal("cataclysm")
                 .executes(c -> say(c.getSource(), Component.translatable("cataclysm.info")))
                 .then(literal("status").executes(c -> status(c.getSource())))
